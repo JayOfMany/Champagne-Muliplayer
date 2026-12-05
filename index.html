@@ -230,41 +230,120 @@ html.dissolve .lump { background: var(--lumpImg) center / 100% 100% no-repeat; i
 .lump.still { animation: none; } /* the over-the-cards copy stays put: half the moving parts */
 @media (prefers-reduced-motion: reduce) { .lump { animation: none; } }
 
-/* theme button: a small round swatch, top-left; tap = next room */
-#themeBtn { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
-  z-index: 80; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer;
-  background: var(--swatch); border: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.18); }
-html.noOutline { --outline: 0 0 0 0 transparent; } /* trial: cards with only their drop shadow */
-/* light-softness sliders (trial, until the values are locked in): button next to the room swatch */
-#softBtn { position: absolute; left: calc(max(10px, env(safe-area-inset-left, 0px)) + 32px); top: calc(10px + env(safe-area-inset-top, 0px));
-  z-index: 80; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 13px; line-height: 22px;
-  background: #222; color: #fff; border: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.18); }
-#softPanel { position: absolute; left: 10px; right: 10px; top: calc(42px + env(safe-area-inset-top, 0px)); z-index: 90;
-  padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.82); color: #fff; font: 14px system-ui, sans-serif; }
-#softPanel label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-#softPanel label span { width: 6.5em; }
-#softPanel input { flex: 1; }
-#softPanel output { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
-#softPanel button { font: inherit; margin-top: 4px; padding: 3px 10px; }
-/* Online play: 👥 button + its panel (same look as the softness panel) */
-#netBtn { position: absolute; left: calc(max(10px, env(safe-area-inset-left, 0px)) + 64px); top: calc(10px + env(safe-area-inset-top, 0px));
-  z-index: 80; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 12px; line-height: 22px;
-  background: #222; color: #fff; border: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.18); }
-#netBtn.on { background: var(--glow); }
-#netPanel { position: absolute; left: 10px; right: 10px; top: calc(42px + env(safe-area-inset-top, 0px)); z-index: 90;
-  padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.85); color: #fff; font: 15px system-ui, sans-serif; }
-#netPanel label { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
-#netPanel input { font: inherit; padding: 4px 6px; border-radius: 6px; border: 0; }
-#netPanel label input { flex: 1; }
-#netStart1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-#netStart1[hidden] { display: none; }
-#netCode { width: 4.2em; text-transform: uppercase; letter-spacing: .15em; text-align: center; }
-#netPanel button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 0; background: #444; color: #fff; }
-#netPanel #netGoBtn { background: var(--glow); color: #000; margin-top: 6px; }
-#netPanel .or { opacity: .6; }
-#netStatus { margin-top: 8px; }
-#netStatus b { font-size: 26px; letter-spacing: .2em; color: var(--glow); }
-#netList { margin: 6px 0 0; padding-left: 1.4em; }
+html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop shadow (user's pick) */
+
+/* ------------------------------------------------------------------ Home page
+   Casino look for every menu: green felt, oxblood rail, champagne-gold lines, Limelight gold
+   title, cream cards. Only transform + opacity animate, with no overshoot (no bounce). */
+#home { position: absolute; inset: 0; z-index: 200; overflow: hidden; color: #2a1a12;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 38%, rgba(255,225,150,.16), rgba(255,225,150,.06) 60%, transparent 85%),
+    radial-gradient(ellipse 130% 95% at 50% 45%, #3f6b57 0 55%, #2f5444 100%);
+  box-shadow: inset 0 0 0 2.4cqw #5e1b22, inset 0 0 0 2.9cqw #c9a45a; /* padded rail + brass trim */
+  transition: opacity .45s ease .35s; }
+#home::before { content: ""; position: absolute; inset: 4.6cqw; border-radius: 3cqw; pointer-events: none;
+  border: 1.5px solid rgba(201,164,90,.75); box-shadow: 0 0 0 1.2cqw transparent, 0 0 0 calc(1.2cqw + 1px) rgba(201,164,90,.45); }
+#home::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: var(--feltGrain); background-size: 200px 200px; mix-blend-mode: overlay; opacity: .4; }
+#home[hidden] { display: none; }
+#home.gone { opacity: 0; pointer-events: none; }
+/* title between two double gold rules, a small diamond at each end (the user's pick: mockup C) */
+#homeTitle { position: absolute; left: 6cqw; right: 6cqw; top: 10cqh; margin: 0; padding: 3.2cqh 0; text-align: center; z-index: 2;
+  font: 400 11.5cqw/1 var(--vegas); color: var(--gold); letter-spacing: .01em;
+  text-shadow: 0 .6cqw 0 rgba(40,10,10,.55);
+  border-top: 1.5px solid #c9a45a; border-bottom: 1.5px solid #c9a45a;
+  box-shadow: inset 0 1.2cqw 0 -1cqw rgba(201,164,90,.6), inset 0 -1.2cqw 0 -1cqw rgba(201,164,90,.6);
+  transition: transform .6s cubic-bezier(.3,.6,.25,1), opacity .5s ease; }
+#homeTitle::before, #homeTitle::after { content: "◆"; position: absolute; top: 50%; translate: 0 -50%; font: 3cqw/1 system-ui, sans-serif; color: #c9a45a; text-shadow: none; }
+#homeTitle::before { left: 1cqw; } #homeTitle::after { right: 1cqw; }
+#home:not([data-mode="main"]) #homeTitle { transform: translateY(-9cqh) scale(.5); }  /* raised out of the way */
+#home[data-mode="start"] #homeTitle { opacity: 0; transform: translateY(-4cqh); }
+.page { position: absolute; left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#pgMain { top: 37cqh; gap: 2.6cqh; }
+#pgRooms { top: 13.5cqh; bottom: 3.5cqh; gap: 1.2cqh; }
+#home[data-mode="main"] #pgMain, #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"]) #pgRooms { pointer-events: auto; }
+/* every card waits below the screen; the showing page's cards glide up one after another */
+.page > :is(.hcard, .pick), #rooms > .hcard { transform: translateY(115cqh);
+  transition: transform .4s cubic-bezier(.55,0,.85,.35) calc(var(--i, 0) * .03s); } /* dropping away */
+#home[data-mode="main"] #pgMain > .hcard,
+#home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"]) #pgRooms :is(.hcard, .pick) {
+  transform: none; transition: transform .65s cubic-bezier(.2,.7,.25,1) calc(.3s + var(--i, 0) * .07s); }
+/* a card: cream paper, gold line inside, shadow straight down */
+.hcard { position: relative; display: block; width: 74cqw; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit;
+  background: #f3efe6; border-radius: 2.4cqw; box-shadow: 0 1.1cqw 0 rgba(20,10,5,.35), 0 0 0 1px rgba(0,0,0,.5); }
+.hcard::before { content: ""; position: absolute; inset: 1.3cqw; border: 1.5px solid #c9a45a; border-radius: 1.4cqw; pointer-events: none; z-index: 1; }
+#pgMain .hcard { height: 13cqh; font: 400 7.6cqw/1 var(--vegas); color: #5e1b22; }
+.hcard:active { translate: 0 .6cqw; box-shadow: 0 .5cqw 0 rgba(20,10,5,.35), 0 0 0 1px rgba(0,0,0,.5); }
+.pick { margin: .6cqh 0 0; font: 400 5cqw/1 var(--vegas); color: var(--gold); --i: .5; text-shadow: 0 .4cqw 0 rgba(40,10,10,.5); }
+#homeBack { position: absolute; left: 6cqw; top: calc(4cqh + 1.2cqw); z-index: 3; border: 0; background: none; padding: 1cqw 2cqw; cursor: pointer;
+  font: 400 5.4cqw/1 var(--vegas); color: var(--gold); opacity: 0; transition: opacity .3s; pointer-events: none; }
+#home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"]) #homeBack { opacity: 1; pointer-events: auto; transition-delay: .5s; }
+/* the online card: name, code / join, who's in, start */
+.hcard.info { cursor: default; padding: 3cqw 5cqw 3.2cqw; font: 3.9cqw/1.3 system-ui, sans-serif; text-align: left; }
+.hcard.info[hidden] { display: none; }
+.hcard.info > * { position: relative; z-index: 2; }
+.nameRow { display: flex; align-items: center; gap: 2.5cqw; }
+.nameRow span { font: 400 4.2cqw/1 var(--vegas); color: #5e1b22; }
+#home input { font: inherit; font-size: 4.4cqw; padding: 1cqw 1.5cqw; min-width: 0; color: #2a1a12;
+  background: rgba(201,164,90,.12); border: 0; border-bottom: 1.5px solid #c9a45a; border-radius: 1cqw 1cqw 0 0; outline: none; }
+.nameRow input { flex: 1; }
+.joinRow { display: flex; gap: 2.5cqw; margin-top: 2cqw; }
+#home[data-mode="host"] .joinRow, #home.joined .joinRow { display: none; }
+#netCode { flex: 1; text-transform: uppercase; letter-spacing: .3em; text-align: center; font-family: var(--vegas) !important; }
+.goldBtn { font: 400 4.6cqw/1 var(--vegas); padding: 1.6cqw 5cqw; border-radius: 999px; cursor: pointer;
+  border: 0; background: #c9a45a; color: #3a0f14; box-shadow: 0 .7cqw 0 rgba(60,25,10,.45); }
+.goldBtn:active { translate: 0 .4cqw; box-shadow: 0 .3cqw 0 rgba(60,25,10,.45); }
+.goldBtn[hidden] { display: none; }
+#netGoBtn { display: block; margin: 2cqw auto 0; padding: 2cqw 9cqw; font-size: 5.4cqw; }
+#netGoBtn[hidden] { display: none; }
+#netStatus { margin-top: 1.8cqw; color: #4a3326; }
+#netStatus:empty { display: none; }
+#netStatus b { font: 400 7cqw/1 var(--vegas); letter-spacing: .18em; color: #5e1b22; vertical-align: -.4cqw; margin-left: 1.5cqw; }
+#netList { list-style: none; margin: 1.5cqw 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1.2cqw 3cqw; }
+#netList:empty { display: none; }
+#netList li { display: flex; align-items: center; gap: 1.2cqw; }
+/* initials badge (who's in / who voted where) */
+.vbadge { display: inline-grid; place-items: center; width: 6.4cqw; height: 6.4cqw; border-radius: 50%; flex: none;
+  font: 400 2.9cqw/1 var(--vegas); font-style: normal; background: #5e1b22; color: var(--gold); border: 1.5px solid #c9a45a; }
+.vbadge.me { background: var(--gold); color: #5e1b22; }
+/* room cards: a picture of the top of that room's table (3 aces + deck, sprites/room_*.jpg),
+   stacked so each card covers the one above it below its name. The table's double gold lines
+   run inside each card; the name sits between the aces and the deck. Card = 86cqw wide,
+   picture 531x300 -> 48.6cqw tall; --step = how much of each card shows. */
+#rooms { --step: 28cqw; display: flex; flex-direction: column; align-items: center; width: 100%; }
+#home:is([data-mode="host"], [data-mode="join"]) #rooms { --step: 18cqw; }
+.rcard { width: 86cqw; height: 48.6cqw; flex: none; overflow: hidden; border-radius: 3.5cqw 3.5cqw 0 0;
+  background: #111 var(--pic) center top / 100% auto no-repeat;
+  box-shadow: 0 -1.2cqw 2.5cqw rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.6); }
+.rcard + .rcard { margin-top: calc(var(--step) - 48.6cqw); }
+.rcard:active { translate: none; box-shadow: 0 -1.2cqw 2.5cqw rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.6); }
+.rcard::before { inset: 1.4cqw 1.4cqw -2cqw; border-radius: 2.4cqw 2.4cqw 0 0; border: 1.5px solid rgba(242,207,107,.85); border-bottom: 0; z-index: 3; }
+.rcard::after { content: ""; position: absolute; inset: 2.8cqw 2.8cqw -2cqw; border-radius: 1.6cqw 1.6cqw 0 0; pointer-events: none;
+  border: 1px solid rgba(242,207,107,.5); border-bottom: 0; z-index: 3; }
+.rname { position: absolute; left: 0; right: 0; top: 14.4cqw; transform: translateY(-50%); z-index: 2; text-align: center;
+  font: 400 7.4cqw/1 var(--vegas); color: var(--gold); text-shadow: 0 .5cqw 0 rgba(0,0,0,.7), 0 0 3cqw rgba(0,0,0,.8); }
+.voters { position: absolute; right: 5cqw; top: 14.4cqw; transform: translateY(-50%); z-index: 4; display: flex; gap: .8cqw; }
+.rcard.voted::before { border-color: var(--gold); border-width: 2.5px; box-shadow: 0 0 2.5cqw rgba(255,213,74,.6), inset 0 0 2.5cqw rgba(255,213,74,.35); }
+
+/* in-game: menu button (top-left, back to the home page) and a connection note */
+#menuBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); top: calc(1.6cqw + env(safe-area-inset-top, 0px)); /* mirrors the top player's badge */
+  z-index: 80; width: 8.5cqw; height: 8.5cqw; padding: 0; border-radius: 50%; cursor: pointer; /* = the name badges' size */
+  border: 2px solid var(--glow); background:
+    linear-gradient(var(--glow), var(--glow)) 50% 32% / 3.8cqw 2px no-repeat,
+    linear-gradient(var(--glow), var(--glow)) 50% 50% / 3.8cqw 2px no-repeat,
+    linear-gradient(var(--glow), var(--glow)) 50% 68% / 3.8cqw 2px no-repeat, rgba(0,0,0,.55); }
+/* "Leave this game?" (online only), in the room's colours like the Ready button */
+#leaveAsk { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
+  padding: 5cqw; border-radius: 4cqw; text-align: center; background: rgba(0,0,0,.82); border: 2px solid var(--glow); color: var(--glow); }
+#leaveAsk[hidden] { display: none; }
+#leaveAsk p { margin: 0 0 4cqw; font: 400 6cqw/1.2 var(--vegas); }
+#leaveAsk small { font: 3.6cqw/1.3 system-ui, sans-serif; opacity: .8; }
+#leaveAsk .textBtn { font-size: 5cqw; margin: 0 1.5cqw; background: transparent; color: var(--glow); border-color: var(--glow); }
+#leaveGo.textBtn { background: var(--glow); color: #000; }
+#netToast { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 160;
+  padding: 5px 14px; border-radius: 999px; background: rgba(0,0,0,.75); color: var(--glow); border: 1.5px solid var(--glow);
+  font: 13px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+#netToast[hidden] { display: none; }
 
 /* ------------------------------------------------------------------ Cards */
 .card {
@@ -366,6 +445,16 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* trial: cards with only the
 .slot .card.back { top: 0; left: 0; }
 .slot .card.up   { top: var(--peek); left: 0; }
 .rail .slot .card.selected { transform: translateY(-22%); }
+/* held face-up card + its matching face-ups, lifted together (ui.js armTableGroup) */
+.rail .slot .card.grouped { transform: translateY(-22%); box-shadow: 0 0 0 3px #fff, var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
+/* Player badge (others only): first 2 letters of their name, beside their table cards near the
+   edge, in the room's glow colour; filled in on their turn. Turned back upright on side seats. */
+.rail .badge { position: absolute; left: -10.5cqw; top: 1cqw; width: 8.5cqw; height: 8.5cqw; border-radius: 50%;
+  display: grid; place-items: center; font: 400 4cqw/1 var(--vegas); letter-spacing: .02em;
+  background: rgba(0,0,0,.55); color: var(--glow); border: 2px solid var(--glow);
+  rotate: calc(var(--rot) * -1); z-index: 4; pointer-events: none; }
+.rail .badge.far { left:auto; right:-10.5cqw; }
+.rail.turn .badge { background: var(--glow); color: #000; }
 .rail.turn .slot .card { box-shadow: 0 0 0 2.5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
 
 /* Faint shadow of each opponent's hand (later: live, as they sift).
@@ -522,6 +611,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 #winScreen:not([hidden]) h1 { animation: winDrop 1.2s both; }
 #winScreen:not([hidden]) .textBtn { animation: winBtn .3s .4s cubic-bezier(.3,1.4,.5,1) both; }
 #winScreen.early { animation: none; background: transparent; pointer-events: none; }
+#btnRestart:disabled { opacity: .6; cursor: default; }
+#btnRestart.asked { box-shadow: 0 0 0 3px var(--glow), -2px 3px 0 rgba(0,0,0,.35); } /* a guest wants another game */
 #winScreen.early .textBtn { animation: none; visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) { .card, .rail { transition: none; } .card.slippable { animation: none; } .istack { transition: none; } }
@@ -545,34 +636,36 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     <div id="reveal"></div>
     <div id="roomShade"></div><!-- teal from below + dark corners, over the cards too -->
     <div id="roomLight"></div><!-- the room's main light, over the cards too; flickers with the fixture -->
-    <button id="themeBtn" title="Table style" aria-label="Change table style"></button>
-    <button id="softBtn" title="Light softness" aria-label="Light softness sliders">◐</button>
-    <div id="softPanel" hidden>
-      <label><span>String lights</span><input id="softBulb" type="range" min="0" max="13" step="0.5"><output id="softBulbVal"></output></label>
-      <label><span>Table lights</span><input id="softTable" type="range" min="0" max="5.5" step="0.25"><output id="softTableVal"></output></label>
-      <label><span>Wobble speed</span><input id="softWob" type="range" min="0.1" max="2" step="0.1"><output id="softWobVal"></output></label>
-      <label><span>Light reach</span><input id="softReach" type="range" min="0.5" max="2" step="0.1"><output id="softReachVal"></output></label>
-      <label><span>Light spacing</span><input id="softSpread" type="range" min="0.5" max="2.5" step="0.1"><output id="softSpreadVal"></output></label>
-      <label><span>Light on cards</span><input id="softCards" type="range" min="0" max="3" step="0.1"><output id="softCardsVal"></output></label>
-      <label><span>Draw smoothing</span><input id="softDraw" type="range" min="0" max="1" step="0.1"><output id="softDrawVal"></output></label>
-      <button id="softReset">Reset</button>
-      <button id="softSave">Save as default</button>
-      <button id="softRound">Blobs: Oval</button>
-      <button id="softOutline">Card outline: On</button>
+    <button id="menuBtn" title="Menu" aria-label="Back to the menu"></button>
+    <div id="netToast" hidden></div>
+    <div id="leaveAsk" hidden>
+      <p>Leave this game?<br><small>You'll drop out of the online game.</small></p>
+      <button id="leaveStay" class="textBtn">Stay</button>
+      <button id="leaveGo" class="textBtn">Leave</button>
     </div>
-    <button id="netBtn" title="Play with friends" aria-label="Play with friends online">👥</button>
-    <div id="netPanel" hidden>
-      <label><span>Your name</span><input id="netName" maxlength="12" autocomplete="off"></label>
-      <div id="netStart1">
-        <button id="netHostBtn">Host a game</button>
-        <span class="or">or</span>
-        <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
-        <button id="netJoinBtn">Join</button>
+    <!-- Home: title + 3 cards; then a room page (solo / host / join) with a card per room -->
+    <div id="home" data-mode="start">
+      <h1 id="homeTitle">Champagne</h1>
+      <div class="page" id="pgMain">
+        <button class="hcard" data-go="solo" style="--i:0"><span>Single player</span></button>
+        <button class="hcard" data-go="host" style="--i:1"><span>Host a game</span></button>
+        <button class="hcard" data-go="join" style="--i:2"><span>Join a game</span></button>
       </div>
-      <div id="netStatus"></div>
-      <ol id="netList"></ol>
-      <button id="netGoBtn" hidden>Start game</button>
-      <button id="netLeaveBtn" hidden>Leave</button>
+      <div class="page" id="pgRooms">
+        <div class="hcard info" id="netInfo" style="--i:0">
+          <label class="nameRow"><span>Name</span><input id="netName" maxlength="12" autocomplete="off" placeholder="Your name"></label>
+          <div class="joinRow">
+            <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+            <button id="netJoinBtn" class="goldBtn">Join</button>
+          </div>
+          <div id="netStatus"></div>
+          <ol id="netList"></ol>
+          <button id="netGoBtn" class="goldBtn" hidden>Start game</button>
+        </div>
+        <p class="pick" id="pickText">Pick a room</p>
+        <div id="rooms"></div>
+      </div>
+      <button id="homeBack" class="back">‹ Back</button>
     </div>
     <button id="btnReady" class="textBtn" title="Start" hidden>Ready?</button>
     <div id="winScreen" hidden>
@@ -1661,8 +1754,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     $('winScreen').hidden = !(v.phase === 'over' && winReady);
     if (v.phase === 'over') {
       $('winText').textContent = v.winner === ME ? 'You win!' : v.players[v.winner].name + ' wins';
-      $('btnRestart').textContent = net && net.mode === 'guest' ? 'Host deals next…' : 'Rematch?';
-      $('btnRestart').disabled = !!(net && net.mode === 'guest');
+      rematchLabel();
     }
   }
 
@@ -1763,6 +1855,13 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     }
     $('lines').innerHTML = h;
   }
+  // Badge letters: the first 2 letters of the name ("Jay" -> "Ja"); bots "Bot 2" -> "B2"
+  function initials(name) {
+    const n = String(name || '?').trim();
+    const bot = /^bot\s*(\d+)$/i.exec(n);
+    if (bot) return 'B' + bot[1];
+    return n.charAt(0).toUpperCase() + n.slice(1, 2);
+  }
   // Every player's table cards along their own edge (you at the bottom).
   function renderSeats(v, fresh) {
     const box = $('seats');
@@ -1810,6 +1909,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
         rail.appendChild(slot);
       }
 
+      if (!mine) { // their name badge: first 2 letters, in the room's colours; lit up on their turn
+        const badge = document.createElement('div');
+        badge.className = 'badge' + (Math.sin(pos.rot * Math.PI / 180) < -0.1 ? ' far' : ''); // 'far' = other end, so it sits at the top of the screen
+        badge.textContent = initials(p.name);
+        rail.appendChild(badge);
+      }
       if (!mine) { // faint shadow of their hand
         const sh = document.createElement('div');
         sh.className = 'shadowHand';
@@ -2214,20 +2319,44 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     el.onpointerdown = (e) => {
       if (e.button || revealBusy) return;
       e.preventDefault();
-      gesture = { kind, el, id, x0: e.clientX, y0: e.clientY, moved: false };
+      gesture = { kind, el, id, x0: e.clientX, y0: e.clientY, moved: false, group: [] };
+      if (kind === 'faceUp') armTableGroup(gesture);
       window.addEventListener('pointermove', tableMove);
       window.addEventListener('pointerup', tableUp);
       window.addEventListener('pointercancel', tableUp);
     };
   }
 
+  // Holding a face-up card for a moment lifts its matching face-up cards with it (same as the
+  // hand); a swipe then plays them all, a plain let-go floats them all.
+  function armTableGroup(g) {
+    if (!lastView || lastView.phase !== 'play') return;
+    g.groupTimer = setTimeout(() => {
+      if (gesture !== g || g.moved) return;
+      const o = myOptions(lastView), c = myCard(lastView, g.id);
+      if (!c || !o.ids.includes(g.id)) return;
+      const rail = myRail();
+      for (const m of lastView.players[ME].faceUp) {
+        if (m.id === g.id || m.rank !== c.rank || !o.ids.includes(m.id)) continue;
+        const el = rail && rail.querySelector('.slot .card.up[data-id="' + m.id + '"]');
+        if (el) { el.classList.add('grouped'); g.group.push(m.id); }
+      }
+      if (g.group.length) { g.el.classList.add('grouped'); buzz(3); }
+    }, HOLD_GROUP_MS);
+  }
+  const tableGroupEls = (g) => g.group.map((id) => document.querySelector('.rail .slot .card.up[data-id="' + id + '"]')).filter(Boolean);
+
   function tableMove(e) {
     const g = gesture;
     if (!g) return;
     track(g, e);
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-    if (!g.moved && Math.hypot(dx, dy) > TAP_SLOP) { g.moved = true; g.el.classList.add('dragging'); }
-    if (g.moved) g.el.style.translate = dx + 'px ' + dy + 'px';
+    if (!g.moved && Math.hypot(dx, dy) > TAP_SLOP) {
+      g.moved = true;
+      clearTimeout(g.groupTimer); // dragged straight away: just this card
+      [g.el].concat(tableGroupEls(g)).forEach((c) => c.classList.add('dragging'));
+    }
+    if (g.moved) [g.el].concat(tableGroupEls(g)).forEach((c) => { c.style.translate = dx + 'px ' + dy + 'px'; });
   }
 
   function tableUp(e) {
@@ -2239,6 +2368,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     renderPending = false;
     lastGestureEnd = Date.now();
     if (!g) return;
+    clearTimeout(g.groupTimer);
     if (lastView.phase === 'setup') {
       // Tap, or drag it back up toward your hand: take it back.
       if (!g.moved || (e.type === 'pointerup' && g.y0 - e.clientY > SWIPE_MIN)) { act({ type: 'toHand', cardId: g.id }); return; }
@@ -2252,8 +2382,13 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       render();
       return;
     }
-    if (!g.moved) { toggleSelect(g.id); render(); return; }
-    if (atPile) { noteFling(g); playCard(g.id); return; }
+    if (!g.moved) {
+      if (g.group.length) selected = [g.id].concat(g.group); // held: float the whole matching set
+      else toggleSelect(g.id);
+      render();
+      return;
+    }
+    if (atPile) { noteFling(g); playCard(g.id, g.group); return; }
     render();
   }
 
@@ -2680,13 +2815,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   const DISSOLVE = false; // user chose no grain (code kept; true = grainy lights)
   try { localStorage.removeItem('champaign.grainy'); } catch (e) { /* ignore */ } // old grain button setting
   // Edge softness from the sliders (trial): soft CSS edges, or how far the grain sprays.
-  const SOFT_DEF = { bulb: 7, table: 1.5, round: false, wob: 1, reach: 1, outline: true, spread: 1, cards: 1, draw: 0.5 };
-  // "Save as default" checkpoint (this browser): Reset goes back to it instead of the built-in values.
-  let softSaved = null;
-  try { softSaved = JSON.parse(localStorage.getItem('champaign.softSaved')); } catch (e) { /* ignore */ }
-  const softBase = () => ({ ...SOFT_DEF, ...(softSaved || {}) });
-  let soft = softBase();
-  try { Object.assign(soft, JSON.parse(localStorage.getItem('champaign.soft')) || {}); } catch (e) { /* ignore */ }
+  // Locked in from the user's slider tuning (2026-12-04); the slider panel is gone.
+  const soft = { bulb: 5, table: 0.5, round: true, wob: 0.4, reach: 1.2, outline: false, spread: 1.2, cards: 1, draw: 1 };
+  try { ['champaign.soft', 'champaign.softSaved'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
   const tableSpray = () => soft.table * 32 / 3; // px an edge scatters: 1.5 → 16
   const bulbSpray = () => soft.bulb * 1.37;     // 7 → ~9.6
   // Same lights as the CSS gradients: centre (cx, cy) and radii (rx, ry) as a share of the
@@ -2780,50 +2911,16 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   }
   try { setTheme(localStorage.getItem('champaign.theme')); } catch (e) { setTheme(THEMES[0]); }
   try { localStorage.removeItem('champaign.felt'); } catch (e) { /* ignore */ } // old colour-dot choice
-  $('themeBtn').onclick = () => {
-    const i = THEMES.indexOf(document.documentElement.dataset.theme);
-    setTheme(THEMES[(i + 1) % THEMES.length]);
-  };
   try { localStorage.removeItem('champaign.twinkle'); } catch (e) { /* ignore */ } // old twinkle setting
 
-  // ---- Light-softness sliders (trial): tune, then lock the numbers into style.css (--bs, --ts)
-  // and delete this block + #softBtn/#softPanel. Saved in this browser.
-  let regrainTimer = 0;
-  function regrain() { // grainy lights are pictures: redraw them a moment after the slider stops
-    clearTimeout(regrainTimer);
-    regrainTimer = setTimeout(() => { const th = document.documentElement.dataset.theme; buildDLights(th); buildBulbs(th); }, 200);
-  }
-  function applySoft() {
-    $('softRound').textContent = 'Blobs: ' + (soft.round ? 'Round' : 'Oval');
-    $('softOutline').textContent = 'Card outline: ' + (soft.outline ? 'On' : 'Off');
+  // ---- Light softness: the user's locked-in slider numbers (soft, above) into the CSS
+  (function applySoft() {
     document.documentElement.classList.toggle('noOutline', !soft.outline);
     const r = document.documentElement.style;
     r.setProperty('--bs', soft.bulb + '%'); r.setProperty('--ts', soft.table + '%');
     r.setProperty('--ws', soft.wob); r.setProperty('--reach', soft.reach);
     drawSmooth = soft.draw;
-    for (const [id, k] of [['softBulb', 'bulb'], ['softTable', 'table'], ['softWob', 'wob'], ['softReach', 'reach'], ['softSpread', 'spread'], ['softCards', 'cards'], ['softDraw', 'draw']]) {
-      $(id).value = soft[k]; $(id + 'Val').textContent = soft[k];
-    }
-    try { localStorage.setItem('champaign.soft', JSON.stringify(soft)); } catch (e) { /* ignore */ }
-  }
-  $('softBulb').oninput = (e) => { soft.bulb = +e.target.value; applySoft(); if (DISSOLVE) regrain(); };
-  $('softTable').oninput = (e) => { soft.table = +e.target.value; applySoft(); if (DISSOLVE) regrain(); };
-  $('softReset').onclick = () => { soft = softBase(); applySoft(); regrain(); };
-  $('softSave').onclick = () => {
-    softSaved = { ...soft };
-    try { localStorage.setItem('champaign.softSaved', JSON.stringify(softSaved)); } catch (e) { /* ignore */ }
-    $('softSave').textContent = 'Saved ✓';
-    setTimeout(() => { $('softSave').textContent = 'Save as default'; }, 1500);
-  };
-  $('softRound').onclick = () => { soft.round = !soft.round; applySoft(); regrain(); };
-  $('softOutline').onclick = () => { soft.outline = !soft.outline; applySoft(); };
-  $('softWob').oninput = (e) => { soft.wob = +e.target.value; applySoft(); };
-  $('softReach').oninput = (e) => { soft.reach = +e.target.value; applySoft(); };
-  $('softSpread').oninput = (e) => { soft.spread = +e.target.value; applySoft(); regrain(); }; // rebuilds the lights
-  $('softCards').oninput = (e) => { soft.cards = +e.target.value; applySoft(); regrain(); };   // the over-the-cards glow copy
-  $('softDraw').oninput = (e) => { soft.draw = +e.target.value; applySoft(); };
-  $('softBtn').onclick =() => { $('softPanel').hidden = !$('softPanel').hidden; };
-  applySoft();
+  })();
 
   // ---------------------------------------------------------------- Table carving
   // Drag a finger on empty wood to carve a crude groove into the table. The groove stops
@@ -2863,12 +2960,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     ctx.restore();
   }
   function etchClear() {
-    etchStrokes = []; etchNow = null;
+    etchStrokes = []; etchNow = null; etchGen++;
     const cv = $('etch'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
   }
   function etchPoint(e) { // a little wobble in place and depth, so it looks hand-carved
     const r = $('table').getBoundingClientRect(), j = () => (Math.random() * 2 - 1) * 0.6;
-    return { x: (e.clientX - r.left + j()) / r.width, y: (e.clientY - r.top + j()) / r.height, k: 0.75 + Math.random() * 0.5 };
+    return { x: (e.clientX - r.left + j()) / r.width, y: (e.clientY - r.top + j()) / r.height, k: 0.75 + Math.random() * 0.5, t: performance.now() };
   }
   function etchMove(e) {
     if (!etchNow) return;
@@ -2881,14 +2978,43 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     window.removeEventListener('pointermove', etchMove);
     window.removeEventListener('pointerup', etchUp);
     window.removeEventListener('pointercancel', etchUp);
-    if (etchNow && etchNow.length > 1) { etchStrokes.push(etchNow); lastGestureEnd = Date.now(); } // not a "tap empty table"
+    if (etchNow && etchNow.length > 1) { etchStrokes.push(etchNow); lastGestureEnd = Date.now(); etchSend(etchNow); } // not a "tap empty table"
     etchNow = null;
+  }
+  // Online: each finished carving is sent once (small: rounded points + timing). Other phones
+  // re-carve it bit by bit at the speed it was drawn (sped up if slow, max ~2.5s), so it
+  // never just pops in. Nothing is sent while the finger is moving.
+  var etchGen = 0, etchPlays = []; // var: etchClear can run at startup. etchGen bumps on every wipe, so an old replay stops
+  function etchSend(s) {
+    if (!net || !net.base) return;
+    const t0 = s[0].t, r3 = (v) => Math.round(v * 1000) / 1000;
+    const pts = s.map((p) => [r3(p.x), r3(p.y), Math.round(p.k * 100) / 100, Math.round(p.t - t0)]);
+    Net.post(net.base + '/carve', { by: Net.myId, room: document.documentElement.dataset.theme, pts }).catch(() => {});
+  }
+  function etchReplay(c) {
+    if (!c || c.by === Net.myId || !Array.isArray(c.pts) || c.pts.length < 2) return;
+    if (c.room !== document.documentElement.dataset.theme) return; // carved in another room
+    const pts = c.pts.map(([x, y, k, t]) => ({ x, y, k, t }));
+    const speed = Math.max(1, pts[pts.length - 1].t / 2500);
+    etchPlays.push({ pts, i: 1, start: performance.now(), speed, gen: etchGen });
+    if (etchPlays.length === 1) requestAnimationFrame(etchTick);
+  }
+  function etchTick(now) {
+    etchFit();
+    for (let j = etchPlays.length - 1; j >= 0; j--) {
+      const pl = etchPlays[j];
+      if (pl.gen !== etchGen) { etchPlays.splice(j, 1); continue; }
+      const el = (now - pl.start) * pl.speed;
+      while (pl.i < pl.pts.length && pl.pts[pl.i].t <= el) { etchSeg(pl.pts[pl.i - 1], pl.pts[pl.i]); pl.i++; }
+      if (pl.i >= pl.pts.length) { etchStrokes.push(pl.pts); etchPlays.splice(j, 1); }
+    }
+    if (etchPlays.length) requestAnimationFrame(etchTick);
   }
   $('table').addEventListener('pointerdown', (e) => {
     if (!ETCH || e.button || revealBusy || !ETCH_WOOD[document.documentElement.dataset.theme]) return;
     if ($('table').classList.contains('dealIntro')) return;
     // cards, buttons and the pile (when it can be picked up) keep their own taps; the pile's big empty box is carvable
-    if (e.target.closest('.card, button, input, label, #deck, #pile.pickable, .istack, #softPanel, #netPanel, #winScreen')) return;
+    if (e.target.closest('.card, button, input, label, #deck, #pile.pickable, .istack, #home, #winScreen')) return;
     etchFit();
     etchNow = [etchPoint(e)];
     window.addEventListener('pointermove', etchMove);
@@ -2912,7 +3038,19 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     el.textContent = text;
     if (code) { const b = document.createElement('b'); b.textContent = ' ' + code; el.appendChild(b); }
   }
-  function netTrouble() { if (net) { $('netPanel').hidden = false; setNetStatus('Connection trouble — check your signal'); } }
+  // a short note at the top of the table while playing (the home page shows its own status)
+  let toastTimer = 0;
+  function netToast(text, stay) {
+    const t = $('netToast');
+    t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer);
+    if (!stay) toastTimer = setTimeout(() => { t.hidden = true; }, 3000);
+  }
+  function netTrouble() {
+    if (!net) return;
+    setNetStatus('Connection trouble — check your signal');
+    if (!homeOpen) netToast('Connection trouble — check your signal');
+  }
   function hostApply(p, a) {
     const r = Engine.apply(S, p, a);
     if (r.ok && net && net.mode === 'host' && net.base) {
@@ -2968,77 +3106,165 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (p === '/') { if (data) for (const [k, v] of Object.entries(data)) if (v) into[k] = v; }
       else { const k = p.slice(1); if (data && !k.includes('/')) into[k] = data; }
       flushNet();
-    }, (ok) => { if (!ok) setNetStatus('Reconnecting…'); else if (net && net.base) setNetStatus('Connected', net.code); });
+    }, (ok) => {
+      if (!ok) { setNetStatus('Reconnecting…'); if (!homeOpen) netToast('Reconnecting…', true); }
+      else { $('netToast').hidden = true; if (net && net.base) showLobby(); }
+    });
   }
   function myName() {
     const n = ($('netName').value || '').trim().slice(0, 12) || 'Player';
     try { localStorage.setItem('champaign.netName', n); } catch (e) { /* ignore */ }
     return n;
   }
+  // The home page's top card: host = code + who's in + Start; join = code box, then who's in
   function showLobby() {
-    const hosting = net && net.mode === 'host';
-    $('netBtn').classList.toggle('on', !!net);
-    $('netStart1').hidden = !!net;
-    $('netLeaveBtn').hidden = !net;
+    const mode = $('home').dataset.mode, hosting = net && net.mode === 'host';
+    $('netInfo').hidden = mode === 'solo';
+    $('home').classList.toggle('joined', !!(net && net.mode === 'guest'));
     $('netGoBtn').hidden = !hosting;
     $('netGoBtn').textContent = hosting && net.round ? 'Start a new game' : 'Start game';
     const list = $('netList');
     list.innerHTML = '';
-    const names = !net ? [] : hosting ? net.joins.map((j) => j.name) : net.meta ? net.meta.players.map((p) => p.name) : [];
-    for (const n of names) { const li = document.createElement('li'); li.textContent = n; list.appendChild(li); }
-    if (!net) setNetStatus('');
-    else if (hosting) setNetStatus(net.round ? 'Playing. Code:' : 'Friends tap 👥 and type the code:', net.code);
-    else setNetStatus(net.round ? 'Playing in game' : 'Joined. Waiting for the host to start…', net.round ? net.code : '');
+    for (const j of (net && net.joins) || []) {
+      const li = document.createElement('li');
+      const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(j.name);
+      li.append(b, document.createTextNode(j.name + (j.id === Net.myId ? ' (you)' : '')));
+      list.appendChild(li);
+    }
+    if (!net) setNetStatus(mode === 'join' ? 'Type the code from the host' : '');
+    else if (hosting) setNetStatus(net.round ? 'Playing. Code' : 'Friends join with code', net.code);
+    else setNetStatus(net.round ? 'Playing in game' : 'Joined! Waiting for the host…', net.code);
   }
-  function netLeave(quiet) {
+  // Room votes: games/CODE/vote/<id> = {room, name}. Everyone's initials show beside the room they picked.
+  function listenVotes(code) {
+    net.votes = {};
+    net.lobbyStops.push(Net.listen('games/' + code + '/vote', (p, data) => {
+      if (!net) return;
+      if (p === '/') net.votes = data || {};
+      else if (!p.slice(1).includes('/')) { if (data) net.votes[p.slice(1)] = data; else delete net.votes[p.slice(1)]; }
+      drawVotes();
+    }));
+  }
+  function drawVotes() {
+    for (const card of document.querySelectorAll('#rooms .rcard')) {
+      const box = card.querySelector('.voters');
+      box.innerHTML = '';
+      let mine = false;
+      for (const [id, v] of Object.entries((net && net.votes) || {})) {
+        if (!v || v.room !== card.dataset.room) continue;
+        const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(v.name);
+        if (id === Net.myId) { b.classList.add('me'); mine = true; }
+        box.appendChild(b);
+      }
+      card.classList.toggle('voted', mine);
+    }
+  }
+  function castVote(room) {
+    pendingVote = room;
+    if (!net) { drawVotes(); document.querySelectorAll('#rooms .rcard').forEach((c) => c.classList.toggle('voted', c.dataset.room === room)); return; }
+    net.votes = net.votes || {};
+    net.votes[Net.myId] = { room, name: myName() }; // shows at once; the database echo confirms it
+    drawVotes();
+    Net.put('games/' + net.code + '/lobby/vote/' + Net.myId, net.votes[Net.myId]).catch(netTrouble);
+  }
+  // Host: the room with the most votes (a tie = random pick among them); no votes = the room you're in
+  function winningRoom() {
+    const n = {};
+    for (const v of Object.values(net.votes || {})) if (v && THEMES.includes(v.room)) n[v.room] = (n[v.room] || 0) + 1;
+    const top = Math.max(0, ...Object.values(n));
+    const best = Object.keys(n).filter((r) => n[r] === top);
+    return best.length ? best[Math.floor(Math.random() * best.length)] : document.documentElement.dataset.theme;
+  }
+  // The win screen's button. Host: "Rematch?" plus who's asked for one. Guest: ask, then wait.
+  function rematchLabel() {
+    const b = $('btnRestart');
+    b.classList.remove('asked');
+    if (!net) { b.textContent = 'Rematch?'; b.disabled = false; return; }
+    if (net.mode === 'guest') {
+      const asked = net.asked === net.round;
+      b.textContent = asked ? 'Asked! Host deals…' : 'Ask for a rematch';
+      b.disabled = asked;
+      return;
+    }
+    const want = Object.entries(net.want || {})
+      .filter(([id, r]) => r === net.round && id !== Net.myId && net.meta)
+      .map(([id]) => (net.meta.players.find((p) => p.id === id) || {}).name).filter(Boolean);
+    b.textContent = want.length ? 'Rematch? ' + want.map(initials).join(' ') + ' ✋' : 'Rematch?';
+    b.classList.toggle('asked', want.length > 0);
+    b.disabled = false;
+  }
+  function netLeave() {
     if (net) { net.stops.concat(net.lobbyStops).forEach((f) => f()); }
     net = null;
     ME = 0;
     showLobby();
-    if (!quiet) newGame();
   }
+  // games/CODE/lobby = { joins: {<id>: {id, name, at}}, vote: {<id>: {room, name}}, want: {<id>: round} }
+  // One live connection for all of it (phones only keep a few open at once).
+  function listenLobby(code) {
+    net.lobby = {};
+    net.lobbyStops.push(Net.listen('games/' + code + '/lobby', (p, data) => {
+      if (!net) return;
+      const keys = p.split('/').filter(Boolean);
+      if (!keys.length) net.lobby = data || {};
+      else {
+        let o = net.lobby;
+        for (const k of keys.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {};
+        if (data === null) delete o[keys[keys.length - 1]]; else o[keys[keys.length - 1]] = data;
+      }
+      // who's in: in the order they joined (the host first), up to the seat limit
+      net.joins = Object.values(net.lobby.joins || {}).filter((j) => j && j.id)
+        .sort((a, b) => (a.at || 0) - (b.at || 0)).slice(0, Engine.MAX_PLAYERS)
+        .map((j) => ({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) }));
+      net.votes = net.lobby.vote || {};
+      drawVotes();
+      if (net.mode === 'host') { // guests asking for a rematch (the round they just finished)
+        net.want = net.lobby.want || {};
+        const before = $('btnRestart').classList.contains('asked');
+        rematchLabel();
+        if (!before && $('btnRestart').classList.contains('asked') && S && S.phase === 'over') buzz([6, 60, 6]);
+      }
+      showLobby();
+    }));
+  }
+  const putJoin = () => Net.put('games/' + net.code + '/lobby/joins/' + Net.myId, { id: Net.myId, name: myName(), at: Net.SERVER_TIME });
   async function hostGame() {
-    netLeave(true);
-    const name = myName();
+    netLeave();
     setNetStatus('Making a game…');
     try {
       let code;
       for (let k = 0; k < 5; k++) { code = Net.newCode(); if (!(await Net.get('games/' + code + '/meta'))) break; }
       await Net.put('games/' + code + '/meta', { host: Net.myId, at: Net.SERVER_TIME, round: 0, players: [] });
-      net = { mode: 'host', code, round: 0, joins: [{ id: Net.myId, name }], stops: [], lobbyStops: [] };
-      net.lobbyStops.push(Net.listen('games/' + code + '/joins', (p, data) => {
-        if (!net) return;
-        const add = (j) => {
-          if (j && j.id && !net.joins.some((x) => x.id === String(j.id)) && net.joins.length < Engine.MAX_PLAYERS) {
-            net.joins.push({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) });
-          }
-        };
-        if (p === '/') { if (data) Object.values(data).forEach(add); } else if (!p.slice(1).includes('/')) add(data);
-        showLobby();
-      }));
+      if ($('home').dataset.mode !== 'host') return; // went back while it was being made
+      net = { mode: 'host', code, round: 0, joins: [], stops: [], lobbyStops: [] };
+      await putJoin();
+      listenLobby(code);
       showLobby();
     } catch (e) { setNetStatus("Can't reach the server — check your signal"); }
   }
-  // Host: deal a new game to everyone who's joined (bots fill up to 4 seats)
+  // Host: deal a new game to everyone who's joined (bots fill up to 4 seats), in the voted room
   async function hostStartRound() {
     if (!net || net.mode !== 'host') return;
     const players = net.joins.slice(0, Engine.MAX_PLAYERS).map((j) => ({ id: j.id, name: j.name }));
+    if (!players.some((p) => p.id === Net.myId)) players.unshift({ id: Net.myId, name: myName() });
     for (let b = 1; players.length < 4; b++) players.push({ id: 'bot' + b, name: 'Bot ' + b, isBot: true });
     const meta = { host: Net.myId, at: Net.SERVER_TIME, round: (net.round || 0) + 1,
-                   seed: Math.floor(Math.random() * 2147483647), players };
+                   seed: Math.floor(Math.random() * 2147483647), players, room: winningRoom() };
     try { await Net.put('games/' + net.code + '/meta', meta); } catch (e) { netTrouble(); return; }
     startRound(meta);
   }
   async function joinGame() {
     const code = $('netCode').value.trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(code)) { setNetStatus('Type the 4-letter code'); return; }
-    netLeave(true);
+    netLeave();
     setNetStatus('Joining…');
     let meta;
     try { meta = await Net.get('games/' + code + '/meta'); } catch (e) { setNetStatus("Can't reach the server — check your signal"); return; }
     if (!meta) { setNetStatus('No game with code ' + code); return; }
-    net = { mode: 'guest', code, round: 0, stops: [], lobbyStops: [] };
-    try { await Net.put('games/' + code + '/joins/' + Net.myId, { id: Net.myId, name: myName() }); } catch (e) { netTrouble(); return; }
+    if ($('home').dataset.mode !== 'join') return;
+    net = { mode: 'guest', code, round: 0, joins: [], stops: [], lobbyStops: [] };
+    try { await putJoin(); } catch (e) { netTrouble(); return; }
+    if (pendingVote) castVote(pendingVote); // a room tapped before joining
     const onMeta = (m) => {
       if (net && net.mode === 'guest' && m && m.round > net.round && m.players && m.players.some((p) => p.id === Net.myId)) startRound(m);
     };
@@ -3046,6 +3272,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (p === '/') onMeta(data);
       else Net.get('games/' + code + '/meta').then(onMeta).catch(() => {});
     }));
+    listenLobby(code);
     showLobby();
   }
   // A new round: same seed + same players list on every phone -> the same deal everywhere
@@ -3058,17 +3285,82 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     net.base = 'games/' + net.code + '/r' + meta.round;
     net.log = {}; net.next = 0; net.n = 0; net.inbox = {}; net.done = new Set(); net.mine = [];
     ME = Math.max(0, meta.players.findIndex((p) => p.id === Net.myId));
-    $('netPanel').hidden = true;
+    if (meta.room && THEMES.includes(meta.room)) setTheme(meta.room); // the voted room, on every phone
+    closeHome();
     showLobby();
     newGame(netDefs(meta), Net.seededRng(meta.seed));
     net.stops.push(netMirror(net.base + (net.mode === 'host' ? '/inbox' : '/log'), net.mode === 'host' ? net.inbox : net.log));
+    // everyone's carvings for this round (each arrives once; replayed as if being carved)
+    const seen = new Set();
+    net.stops.push(Net.listen(net.base + '/carve', (p, data) => {
+      const add = (key, c) => { if (!seen.has(key)) { seen.add(key); etchReplay(c); } };
+      if (p === '/') { if (data) Object.entries(data).forEach(([k, c]) => add(k, c)); }
+      else if (!p.slice(1).includes('/') && data) add(p.slice(1), data);
+    }));
   }
   try { $('netName').value = localStorage.getItem('champaign.netName') || ''; } catch (e) { /* ignore */ }
-  $('netBtn').onclick = () => { $('netPanel').hidden = !$('netPanel').hidden; showLobby(); };
-  $('netHostBtn').onclick = hostGame;
+  $('netName').onchange = () => { myName(); if (net) putJoin().catch(() => {}); };
   $('netJoinBtn').onclick = joinGame;
+  $('netCode').onkeydown = (e) => { if (e.key === 'Enter') joinGame(); };
   $('netGoBtn').onclick = hostStartRound;
-  $('netLeaveBtn').onclick = () => netLeave(false);
+
+  // ---------------------------------------------------------------- Home page
+  // Title + 3 cards (single player / host / join). Picking one raises the title, drops the
+  // cards out and slides up a card per room. Solo: tap a room to play there. Online: tap a
+  // room to vote (your initials show beside it on every phone); the host's Start picks the
+  // room with the most votes (a tie = random among them). Only transform/opacity animate (cheap).
+  // Order + names as the user listed them; the ids are the room themes in style.css.
+  const ROOMS = [['vegas', 'Casino'], ['backroom', 'Saloon'], ['neon', 'Club'], ['dive', 'Bar'], ['xmas', 'Holiday']];
+  var homeOpen = true, pendingVote = null, homeTimer = 0;
+  ROOMS.forEach(([id, label], i) => {
+    const b = document.createElement('button');
+    b.className = 'hcard rcard'; b.dataset.room = id; b.style.setProperty('--i', i + 1);
+    b.style.setProperty('--pic', 'url(sprites/room_' + id + '.jpg)'); // picture of that table's top end (3 aces + deck)
+    b.innerHTML = '<span class="rname">' + label + '</span><span class="voters"></span>';
+    b.onclick = () => pickRoom(id);
+    $('rooms').appendChild(b);
+  });
+  function homePage(mode) { // 'start' (nothing showing) | 'main' | 'solo' | 'host' | 'join'
+    $('home').dataset.mode = mode;
+    $('pickText').textContent = mode === 'solo' ? 'Pick a room' : 'Vote for a room';
+    pendingVote = null;
+    document.querySelectorAll('#rooms .rcard').forEach((c) => c.classList.remove('voted'));
+    drawVotes();
+    showLobby();
+  }
+  function openHome() {
+    clearTimeout(homeTimer); clearTimeout(botTimer);
+    netLeave();
+    homeOpen = true;
+    const h = $('home');
+    h.hidden = false;
+    homePage('start');
+    h.classList.remove('gone');
+    h.getBoundingClientRect(); // lay out the hidden spots first, so the cards slide in from there
+    homePage('main');
+  }
+  function closeHome() {
+    if (!homeOpen) return;
+    homeOpen = false;
+    $('home').dataset.mode = 'start'; // the cards drop away...
+    $('home').classList.add('gone');  // ...then the menu fades off the table
+    clearTimeout(homeTimer);
+    homeTimer = setTimeout(() => { if (!homeOpen) $('home').hidden = true; }, 1000);
+  }
+  function startSolo() { if (revealBusy) { setTimeout(startSolo, 300); return; } newGame(); }
+  function pickRoom(id) {
+    const mode = $('home').dataset.mode;
+    if (mode === 'solo') { setTheme(id); closeHome(); spritesReady.then(startSolo); }
+    else if (mode === 'host' || mode === 'join') castVote(id);
+  }
+  document.querySelectorAll('#pgMain .hcard').forEach((b) => {
+    b.onclick = () => { const go = b.dataset.go; homePage(go); if (go === 'host') hostGame(); };
+  });
+  $('homeBack').onclick = () => { netLeave(); homePage('main'); };
+  // Online: ask first, since going to the menu leaves the game
+  $('menuBtn').onclick = () => { if (net) $('leaveAsk').hidden = false; else openHome(); };
+  $('leaveStay').onclick = () => { $('leaveAsk').hidden = true; };
+  $('leaveGo').onclick = () => { $('leaveAsk').hidden = true; openHome(); };
 
   // ---------------------------------------------------------------- Start
   function newGame(defs, rng) {
@@ -3105,12 +3397,37 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   });
 
   $('btnReady').onclick = () => act({ type: 'ready' });
-  // Rematch: online, only the host deals the next game (guests just wait for it)
-  $('btnRestart').onclick = () => { if (net && net.mode === 'host') hostStartRound(); else if (!net) newGame(); };
+  // Rematch: online, only the host deals the next game; a guest's button asks the host for one
+  $('btnRestart').onclick = () => {
+    if (!net) newGame();
+    else if (net.mode === 'host') hostStartRound();
+    else if (net.asked !== net.round) {
+      net.asked = net.round;
+      rematchLabel();
+      Net.put('games/' + net.code + '/lobby/want/' + Net.myId, net.round).catch(netTrouble);
+    }
+  };
   window.addEventListener('resize', () => { if (S && !gesture && !revealBusy) render(); });
 
-  newGame();
-  window.__champaign = { get state() { return S; }, Engine, act, get me() { return ME; }, get net() { return net; } }; // for testing in the console
+  // Load every card picture BEFORE the first deal. On the website they download the first time a
+  // card needs one (card backs are the biggest), so on a phone connection the start of the deal
+  // showed blank cards. Waits at most 6s, then deals anyway.
+  const SPRITE_NAMES = ['card_back', 'card_blank']
+    .concat(['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'].flatMap((r) => ['rank_' + r + '_black', 'rank_' + r + '_red']), ['rank_JK_black'])
+    .concat(['C', 'D', 'H', 'S', 'JK'].flatMap((s) => ['suit_' + s + '_small', 'suit_' + s + '_large']));
+  const spritesKept = []; // held on to so the browser keeps them ready
+  const preloadSprites = () => Promise.all(SPRITE_NAMES.map((n) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => { (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(done); };
+    img.onerror = done;
+    img.src = 'sprites/' + n + '.png';
+    spritesKept.push(img);
+  })));
+  // the game starts from the home page once a room is picked (sprites load meanwhile)
+  var spritesReady = Promise.race([preloadSprites(), sleep(6000)]);
+  $('home').getBoundingClientRect(); // lay out the hidden spots first...
+  homePage('main');                  // ...then slide the 3 cards in
+  window.__champaign = { get state() { return S; }, Engine, act, render, get me() { return ME; }, get net() { return net; } }; // for testing in the console
 })();
 
 </script>
