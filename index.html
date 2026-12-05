@@ -15,12 +15,12 @@
   --vegas: 'Limelight', Georgia, serif; /* classy Vegas marquee for any game text */
 }
 /* Accent colours are registered as colours so they can fade (club lights in the neon room:
-   badges, menu button, turn rings, card edge lines + tint glide to the next combo, 1.5s) */
+   badges, menu button, turn rings, card edge lines + tint glide to the next combo, 2s) */
 @property --glow { syntax: '<color>'; inherits: true; initial-value: #ff6ec4; }
 @property --rimTop { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --rimBot { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --cardTint { syntax: '<color>'; inherits: true; initial-value: transparent; }
-html { transition: --glow 1.5s ease, --rimTop 1.5s ease, --rimBot 1.5s ease, --cardTint 1.5s ease; }
+html { transition: --glow 2s ease, --rimTop 2s ease, --rimBot 2s ease, --cardTint 2s ease; } /* = CLUB_FADE in ui.js */
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
@@ -74,7 +74,7 @@ html[data-theme="neon"] #clubFloor, html[data-theme="neon"] #clubLight { display
 /* one box per light (top / left / right / below), cut to where that light reaches, so a box that
    dips (a "passing shadow") is small; the picture inside is still table-sized, offset back into place */
 #clubFloor .cl, #clubLight .cl { position: absolute; overflow: hidden; }
-.cl > i { position: absolute; opacity: 0; transition: opacity 1.5s ease; }
+.cl > i { position: absolute; opacity: 0; transition: opacity 2s ease; } /* = CLUB_FADE in ui.js */
 .cl > i.on { opacity: 1; }
 .cl.top { left: 0; top: 0; width: 100%; height: 36%; }    .cl.top > i { left: 0; top: 0; width: 100%; height: calc(100% / .36); }
 .cl.bot { left: 0; top: 64%; width: 100%; height: 36%; }  .cl.bot > i { left: 0; top: calc(-100% * .64 / .36); width: 100%; height: calc(100% / .36); }
@@ -2995,7 +2995,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     { name: 'Ocean',   top: [70, 140, 255], side: [40, 220, 255], bot: [170, 90, 255] },
     { name: 'Jungle',  top: [60, 255, 140], side: [255, 200, 60], bot: [40, 200, 255] },
   ];
-  const CLUB_STAY = 4500; // ms on each combo (+ the 1.5s fade, set in style.css)
+  // the user's picks from the mockup (2026-12-05): stay 2s, fade 2s (CLUB_FADE = style.css .cl > i + accents),
+  // edge blur 2 (club only: the other rooms keep --ts), strength 120%
+  const CLUB_STAY = 2000, CLUB_FADE = 2000, CLUB_SOFT = '2%', CLUB_STRENGTH = 1.2;
   var clubNow = 0, clubFlip = 0, clubTimer = 0, clubDipTimer = 0;
   // the light boxes: [parent, which light] (style.css .cl.*). The top light shines on the table
   // (#clubFloor) and over the cards (#clubLight); the others only over the cards.
@@ -3007,10 +3009,10 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     $(parent).appendChild(b);
   });
   function clubPics(c) {
-    const a = (rgb, al) => 'rgba(' + rgb.join(',') + ',' + al + ')';
-    const step = (rgb, al) => // flat steps like the other room lights (--ts = edge softness)
-      `${a(rgb, al[0])} 0 calc(40% - var(--ts)), ${a(rgb, al[1])} calc(40% + var(--ts)) calc(65% - var(--ts)), ${a(rgb, al[2])} calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)`;
-    const side = (x) => `radial-gradient(ellipse 60% 70% at ${x} 50%, ${a(c.side, .16)} 0 calc(40% - var(--ts)), ${a(c.side, .09)} calc(40% + var(--ts)) calc(70% - var(--ts)), transparent calc(70% + var(--ts)))`;
+    const a = (rgb, al) => 'rgba(' + rgb.join(',') + ',' + (al * CLUB_STRENGTH).toFixed(3) + ')';
+    const step = (rgb, al) => // flat steps like the other room lights; CLUB_SOFT = edge softness
+      `${a(rgb, al[0])} 0 calc(40% - ${CLUB_SOFT}), ${a(rgb, al[1])} calc(40% + ${CLUB_SOFT}) calc(65% - ${CLUB_SOFT}), ${a(rgb, al[2])} calc(65% + ${CLUB_SOFT}) calc(99% - ${CLUB_SOFT} * 2 / 3), transparent calc(99% + ${CLUB_SOFT} * 2 / 3)`;
+    const side = (x) => `radial-gradient(ellipse 60% 70% at ${x} 50%, ${a(c.side, .16)} 0 calc(40% - ${CLUB_SOFT}), ${a(c.side, .09)} calc(40% + ${CLUB_SOFT}) calc(70% - ${CLUB_SOFT}), transparent calc(70% + ${CLUB_SOFT}))`;
     return {
       floor: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .16, .07])})`, // on the table, under the cards
       top: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .15, .06])})`,   // over the cards too
@@ -3059,7 +3061,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       return;
     }
     clubShow(0, true); // always opens on Classic
-    clubTimer = setInterval(() => { if (!document.hidden) clubShow((clubNow + 1) % CLUB.length); }, CLUB_STAY + 1500);
+    clubTimer = setInterval(() => { if (!document.hidden) clubShow((clubNow + 1) % CLUB.length); }, CLUB_STAY + CLUB_FADE);
     clubDipTimer = setTimeout(clubDip, 2000);
   }
 
