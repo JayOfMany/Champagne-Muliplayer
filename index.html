@@ -77,7 +77,7 @@ html[data-theme="neon"] #clubFloor, html[data-theme="neon"] #clubLight { display
 .cl > i { position: absolute; opacity: 0; transition: opacity 1.5s ease; }
 .cl > i.on { opacity: 1; }
 .cl.top { left: 0; top: 0; width: 100%; height: 36%; }    .cl.top > i { left: 0; top: 0; width: 100%; height: calc(100% / .36); }
-.cl.bot { left: 0; top: 72%; width: 100%; height: 28%; }  .cl.bot > i { left: 0; top: calc(-100% * .72 / .28); width: 100%; height: calc(100% / .28); }
+.cl.bot { left: 0; top: 64%; width: 100%; height: 36%; }  .cl.bot > i { left: 0; top: calc(-100% * .64 / .36); width: 100%; height: calc(100% / .36); }
 .cl.lft { left: 0; top: 0; width: 48%; height: 100%; }    .cl.lft > i { left: 0; top: 0; width: calc(100% / .48); height: 100%; }
 .cl.rgt { left: 52%; top: 0; width: 48%; height: 100%; }  .cl.rgt > i { left: calc(-100% * .52 / .48); top: 0; width: calc(100% / .48); height: 100%; }
 #roomLight { background: var(--light); animation: var(--flicker, none); }
@@ -2992,16 +2992,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // The cards' edge lines, tint and the badges' glow follow halfway through the fade.
   const CLUB = [
     { name: 'Classic', top: [255, 80, 170], side: [150, 90, 255], bot: [60, 230, 225] },
-    { name: 'Acid',    top: [170, 255, 70], side: [40, 230, 200], bot: [255, 60, 200] },
     { name: 'Ocean',   top: [70, 140, 255], side: [40, 220, 255], bot: [170, 90, 255] },
-    { name: 'Sunset',  top: [255, 140, 60], side: [255, 60, 130], bot: [150, 70, 255] },
     { name: 'Jungle',  top: [60, 255, 140], side: [255, 200, 60], bot: [40, 200, 255] },
   ];
   const CLUB_STAY = 4500; // ms on each combo (+ the 1.5s fade, set in style.css)
   var clubNow = 0, clubFlip = 0, clubTimer = 0, clubDipTimer = 0;
   // the light boxes: [parent, which light] (style.css .cl.*). The top light shines on the table
   // (#clubFloor) and over the cards (#clubLight); the others only over the cards.
-  const CLUB_BOXES = [['clubFloor', 'top', 'floor'], ['clubLight', 'top', 'top'], ['clubLight', 'lft', 'lft'], ['clubLight', 'rgt', 'rgt'], ['clubLight', 'bot', 'bot']];
+  const CLUB_BOXES = [['clubFloor', 'top', 'floor'], ['clubFloor', 'bot', 'floorBot'], ['clubLight', 'top', 'top'], ['clubLight', 'lft', 'lft'], ['clubLight', 'rgt', 'rgt'], ['clubLight', 'bot', 'bot']];
   CLUB_BOXES.forEach(([parent, cls]) => {
     const b = document.createElement('div');
     b.className = 'cl ' + cls;
@@ -3017,7 +3015,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       floor: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .16, .07])})`, // on the table, under the cards
       top: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .15, .06])})`,   // over the cards too
       lft: side('-12%'), rgt: side('112%'),
-      bot: `radial-gradient(ellipse 130% 36% at 50% 108%, ${step(c.bot, [.26, .16, .07])})`,
+      // the light from below = the top light mirrored (same size, reach and strength)
+      floorBot: `radial-gradient(ellipse 120% 42% at 50% 106%, ${step(c.bot, [.26, .16, .07])})`,
+      bot: `radial-gradient(ellipse 120% 42% at 50% 106%, ${step(c.bot, [.26, .15, .06])})`,
     };
   }
   // Passing shadow: now and then one light dims for a moment, as if something off screen
