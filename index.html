@@ -294,8 +294,10 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
   border: 0; background: #c9a45a; color: #3a0f14; box-shadow: 0 .7cqw 0 rgba(60,25,10,.45); }
 .goldBtn:active { translate: 0 .4cqw; box-shadow: 0 .3cqw 0 rgba(60,25,10,.45); }
 .goldBtn[hidden] { display: none; }
-#netGoBtn { display: block; margin: 2cqw auto 0; padding: 2cqw 9cqw; font-size: 5.4cqw; }
-#netGoBtn[hidden] { display: none; }
+.goRow { display: flex; justify-content: center; gap: 2.5cqw; }
+#netGoBtn, #netShareBtn { margin-top: 2cqw; padding: 2cqw 5cqw; font-size: 5cqw; white-space: nowrap; }
+#netShareBtn { background: #f3efe6; box-shadow: inset 0 0 0 1.5px #c9a45a, 0 .7cqw 0 rgba(60,25,10,.45); }
+#netGoBtn[hidden], #netShareBtn[hidden] { display: none; }
 #netStatus { margin-top: 1.8cqw; color: #4a3326; }
 #netStatus:empty { display: none; }
 #netStatus b { font: 400 7cqw/1 var(--vegas); letter-spacing: .18em; color: #5e1b22; vertical-align: -.4cqw; margin-left: 1.5cqw; }
@@ -660,7 +662,10 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
           </div>
           <div id="netStatus"></div>
           <ol id="netList"></ol>
-          <button id="netGoBtn" class="goldBtn" hidden>Start game</button>
+          <div class="goRow">
+            <button id="netShareBtn" class="goldBtn" hidden>Share link</button>
+            <button id="netGoBtn" class="goldBtn" hidden>Start game</button>
+          </div>
         </div>
         <p class="pick" id="pickText">Pick a room</p>
         <div id="rooms"></div>
@@ -1142,19 +1147,61 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 //
 // How a game works (ui.js "Online play"):
 //   games/CODE/meta            who's playing, the shuffle seed, which round (written by the host)
-//   games/CODE/joins/<id>      people asking to join (written by guests)
+//   games/CODE/lobby/...       who joined, room votes, rematch asks (each player writes only their own)
 //   games/CODE/r<N>/log/<i>    every move of round N, numbered, in order (written ONLY by the host)
-//   games/CODE/r<N>/inbox/<id> moves guests want to make (the host checks them, then logs them)
+//   games/CODE/r<N>/inbox/<k>  moves guests want to make (the host checks them, then logs them)
+//   games/CODE/r<N>/carve/<k>  table carvings
+//   stats/...                  counters (games played, rooms, days)
+// Who may write what is enforced by the database rules: database.rules.json (paste into Firebase).
 // Every phone builds the same shuffled deck from the seed and replays the log,
 // so all tables match without ever sending the whole table around.
 (function (root) {
   'use strict';
 
   const DB = 'https://core4champagne-default-rtdb.firebaseio.com';
-  const url = (path) => DB + '/' + path + '.json';
+  // Firebase "Web API key": a public project id (not a secret). The database rules decide who may do what.
+  const API_KEY = 'AIzaSyClaQCv6Ptq1jk92BL_DoRbawD_PBF0iu8';
+  const url = (path, token) => DB + '/' + path + '.json?auth=' + encodeURIComponent(token);
+
+  // testing two players in one browser: page.html?netid=anything gives that tab its own player
+  let tabKey = '';
+  try { const q = new URLSearchParams(location.search).get('netid'); if (q) tabKey = '.' + q.slice(0, 16); } catch (e) { /* ignore */ }
+
+  // ---- Sign-in: invisible "anonymous" accounts. Each browser gets one player id (uid), kept
+  // for good, so nobody can send moves as somebody else. Only happens on the first online use.
+  const STORE = 'champaign.auth' + tabKey;
+  let uid = null, refreshTok = null, token = null, tokenEnd = 0, signing = null;
+  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) { uid = s.uid; refreshTok = s.refresh; } } catch (e) { /* ignore */ }
+  try { localStorage.removeItem('champaign.netId'); } catch (e) { /* ignore */ } // the old random id
+
+  async function signIn() {
+    let r, d;
+    if (refreshTok) { // same player as last time: swap the saved key for a fresh 1-hour pass
+      r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + API_KEY, {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(refreshTok) });
+      if (r.ok) { d = await r.json(); d = { idToken: d.id_token, refreshToken: d.refresh_token, localId: d.user_id, expiresIn: d.expires_in }; }
+      else if (r.status !== 400) throw new Error('Sign-in error ' + r.status);
+    }
+    if (!d) { // first time here (or the saved key was refused): make a new player
+      r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + API_KEY, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
+      if (!r.ok) throw new Error('Sign-in error ' + r.status);
+      d = await r.json();
+    }
+    uid = d.localId; refreshTok = d.refreshToken; token = d.idToken;
+    tokenEnd = Date.now() + (Number(d.expiresIn) || 3600) * 1000 - 5 * 60 * 1000; // renew 5 min early
+    try { localStorage.setItem(STORE, JSON.stringify({ uid, refresh: refreshTok })); } catch (e) { /* ignore */ }
+    return token;
+  }
+  function ready() { // -> a valid pass (signs in / renews when needed)
+    if (token && Date.now() < tokenEnd) return Promise.resolve(token);
+    if (!signing) signing = signIn().finally(() => { signing = null; });
+    return signing;
+  }
 
   async function send(method, path, value) {
-    const r = await fetch(url(path), { method, body: value === undefined ? undefined : JSON.stringify(value) });
+    const r = await fetch(url(path, await ready()), { method, body: value === undefined ? undefined : JSON.stringify(value) });
     if (!r.ok) throw new Error('Network error ' + r.status);
     return r.json();
   }
@@ -1166,17 +1213,30 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // Live updates for one path. onChange(path, data): path '/' = the whole thing,
   // '/key' = one child changed (data null = deleted). Reconnects by itself; after a
   // reconnect the whole thing arrives again at '/'. Returns a stop function.
+  // The 1-hour pass runs out mid-game: the database says "auth_revoked", so renew and reopen.
   function listen(path, onChange, onState) {
-    const es = new EventSource(url(path));
+    let es = null, stopped = false;
     const handle = (e) => { try { const d = JSON.parse(e.data); if (d) onChange(d.path, d.data, e.type === 'patch'); } catch (err) { /* ignore */ } };
-    es.addEventListener('put', handle);
-    es.addEventListener('patch', handle);
-    if (onState) {
-      es.onopen = () => onState(true);
-      es.onerror = () => onState(false);
-    }
-    return () => es.close();
+    const open = async () => {
+      let t;
+      try { t = await ready(); } catch (e) { if (onState) onState(false); if (!stopped) setTimeout(open, 5000); return; }
+      if (stopped) return;
+      es = new EventSource(url(path, t));
+      es.addEventListener('put', handle);
+      es.addEventListener('patch', handle);
+      es.addEventListener('auth_revoked', () => { es.close(); token = null; if (!stopped) open(); });
+      es.addEventListener('cancel', () => { es.close(); if (onState) onState(false); }); // not allowed to read this
+      if (onState) {
+        es.onopen = () => onState(true);
+        es.onerror = () => onState(false);
+      }
+    };
+    open();
+    return () => { stopped = true; if (es) es.close(); };
   }
+
+  // Stats: add 1 to a counter, e.g. count('games/solo'). Never gets in the way of playing.
+  const count = (path) => send('PUT', 'stats/' + path, { '.sv': { increment: 1 } }).catch(() => {});
 
   // Same seed -> same numbers on every phone (mulberry32), so everyone deals the same deck.
   function seededRng(seed) {
@@ -1197,18 +1257,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     return s;
   }
 
-  // This phone's id: random, kept in this browser, so a reload can find its seat again.
-  let myId = null;
-  try { myId = localStorage.getItem('champaign.netId'); } catch (e) { /* ignore */ }
-  if (!myId) {
-    myId = Math.random().toString(36).slice(2, 10);
-    try { localStorage.setItem('champaign.netId', myId); } catch (e) { /* ignore */ }
-  }
-
-  // testing two players in one browser: page.html?netid=anything gives that tab its own id
-  try { const q = new URLSearchParams(location.search).get('netid'); if (q) myId = q.slice(0, 16); } catch (e) { /* ignore */ }
-
-  root.Net = { get, put, post, del, listen, seededRng, newCode, myId, SERVER_TIME: { '.sv': 'timestamp' } };
+  // myId = this browser's signed-in player id (set once ready() has finished)
+  root.Net = { get, put, post, del, listen, count, ready, seededRng, newCode, get myId() { return uid; }, SERVER_TIME: { '.sv': 'timestamp' } };
 })(this);
 
 // Champaign page: draws the game and sends taps/swipes to the engine.
@@ -2988,7 +3038,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   function etchSend(s) {
     if (!net || !net.base) return;
     const t0 = s[0].t, r3 = (v) => Math.round(v * 1000) / 1000;
-    const pts = s.map((p) => [r3(p.x), r3(p.y), Math.round(p.k * 100) / 100, Math.round(p.t - t0)]);
+    const pts = s.slice(0, 1500).map((p) =>[r3(p.x), r3(p.y), Math.round(p.k * 100) / 100, Math.round(p.t - t0)]);
     Net.post(net.base + '/carve', { by: Net.myId, room: document.documentElement.dataset.theme, pts }).catch(() => {});
   }
   function etchReplay(c) {
@@ -3122,6 +3172,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     $('netInfo').hidden = mode === 'solo';
     $('home').classList.toggle('joined', !!(net && net.mode === 'guest'));
     $('netGoBtn').hidden = !hosting;
+    $('netShareBtn').hidden = !hosting;
     $('netGoBtn').textContent = hosting && net.round ? 'Start a new game' : 'Start game';
     const list = $('netList');
     list.innerHTML = '';
@@ -3251,6 +3302,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     const meta = { host: Net.myId, at: Net.SERVER_TIME, round: (net.round || 0) + 1,
                    seed: Math.floor(Math.random() * 2147483647), players, room: winningRoom() };
     try { await Net.put('games/' + net.code + '/meta', meta); } catch (e) { netTrouble(); return; }
+    statGame(meta.round === 1 ? 'online' : 'rematch', meta.room);
     startRound(meta);
   }
   async function joinGame() {
@@ -3303,6 +3355,16 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   $('netJoinBtn').onclick = joinGame;
   $('netCode').onkeydown = (e) => { if (e.key === 'Enter') joinGame(); };
   $('netGoBtn').onclick = hostStartRound;
+  // Host: send friends a link that opens the game straight on the Join page with the code in.
+  // Phones open their share menu; elsewhere the link is copied.
+  $('netShareBtn').onclick = async () => {
+    if (!net) return;
+    const url = location.origin + location.pathname + '?join=' + net.code, b = $('netShareBtn');
+    const said = (t) => { b.textContent = t; setTimeout(() => { b.textContent = 'Share link'; }, 2000); };
+    if (navigator.share) { try { await navigator.share({ title: 'Champagne', text: 'Join my Champagne game', url }); } catch (e) { /* closed */ } return; }
+    try { await navigator.clipboard.writeText(url); said('Copied!'); }
+    catch (e) { setNetStatus(url); }
+  };
 
   // ---------------------------------------------------------------- Home page
   // Title + 3 cards (single player / host / join). Picking one raises the title, drops the
@@ -3347,7 +3409,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     clearTimeout(homeTimer);
     homeTimer = setTimeout(() => { if (!homeOpen) $('home').hidden = true; }, 1000);
   }
-  function startSolo() { if (revealBusy) { setTimeout(startSolo, 300); return; } newGame(); }
+  function startSolo() { if (revealBusy) { setTimeout(startSolo, 300); return; } newGame(); statGame('solo', document.documentElement.dataset.theme); }
+  // Stats (Firebase console → Data → stats): games by kind, by room, by day. One tiny write per game.
+  function statGame(kind, room) {
+    const d = new Date(), two = (n) => String(n).padStart(2, '0');
+    Net.count('games/' + kind);
+    if (THEMES.includes(room)) Net.count('rooms/' + room);
+    Net.count('days/' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()));
+  }
   function pickRoom(id) {
     const mode = $('home').dataset.mode;
     if (mode === 'solo') { setTheme(id); closeHome(); spritesReady.then(startSolo); }
@@ -3399,7 +3468,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   $('btnReady').onclick = () => act({ type: 'ready' });
   // Rematch: online, only the host deals the next game; a guest's button asks the host for one
   $('btnRestart').onclick = () => {
-    if (!net) newGame();
+    if (!net) startSolo();
     else if (net.mode === 'host') hostStartRound();
     else if (net.asked !== net.round) {
       net.asked = net.round;
@@ -3427,6 +3496,16 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   var spritesReady = Promise.race([preloadSprites(), sleep(6000)]);
   $('home').getBoundingClientRect(); // lay out the hidden spots first...
   homePage('main');                  // ...then slide the 3 cards in
+  // Opened from a host's share link (?join=CODE): go to the Join page with the code in.
+  // Name already saved = join at once; first time = type a name, then tap Join.
+  const linkCode = (new URLSearchParams(location.search).get('join') || '').toUpperCase();
+  if (/^[A-Z]{4}$/.test(linkCode)) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } // a reload won't rejoin
+    homePage('join');
+    $('netCode').value = linkCode;
+    if ($('netName').value.trim()) joinGame();
+    else { setNetStatus('Type your name, then tap Join'); $('netName').focus(); }
+  }
   window.__champaign = { get state() { return S; }, Engine, act, render, get me() { return ME; }, get net() { return net; } }; // for testing in the console
 })();
 
