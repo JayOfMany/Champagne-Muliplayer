@@ -14,6 +14,13 @@
   --slip: #7ff;
   --vegas: 'Limelight', Georgia, serif; /* classy Vegas marquee for any game text */
 }
+/* Accent colours are registered as colours so they can fade (club lights in the neon room:
+   badges, menu button, turn rings, card edge lines + tint glide to the next combo, 1.5s) */
+@property --glow { syntax: '<color>'; inherits: true; initial-value: #ff6ec4; }
+@property --rimTop { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --rimBot { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cardTint { syntax: '<color>'; inherits: true; initial-value: transparent; }
+html { transition: --glow 1.5s ease, --rimTop 1.5s ease, --rimBot 1.5s ease, --cardTint 1.5s ease; }
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
@@ -56,6 +63,23 @@ html, body {
 /* the over-the-cards light zooms with the table, so its steps stay lined up with the table's own light */
 #table.zoomed #roomShade, #table.zoomed #roomLight { scale: var(--zoom); }
 #roomShade { background: var(--shade); }
+/* Club (neon) lights: colour combos that cross-fade (ui.js "Club lights"). Each layer has 2 copies:
+   the hidden one is painted once with the next colours, then only opacity fades (cheap on phones).
+   Kept out of #felt's blended grain group (moving parts in there flashed). */
+#clubFloor, #clubLight { position: absolute; inset: 0; pointer-events: none; display: none;
+  transition: scale .65s cubic-bezier(.6,0,.3,1); }
+#clubLight { z-index: 70; }
+html[data-theme="neon"] #clubFloor, html[data-theme="neon"] #clubLight { display: block; }
+#table.zoomed #clubFloor, #table.zoomed #clubLight { scale: var(--zoom); }
+/* one box per light (top / left / right / below), cut to where that light reaches, so a box that
+   dips (a "passing shadow") is small; the picture inside is still table-sized, offset back into place */
+#clubFloor .cl, #clubLight .cl { position: absolute; overflow: hidden; }
+.cl > i { position: absolute; opacity: 0; transition: opacity 1.5s ease; }
+.cl > i.on { opacity: 1; }
+.cl.top { left: 0; top: 0; width: 100%; height: 36%; }    .cl.top > i { left: 0; top: 0; width: 100%; height: calc(100% / .36); }
+.cl.bot { left: 0; top: 72%; width: 100%; height: 28%; }  .cl.bot > i { left: 0; top: calc(-100% * .72 / .28); width: 100%; height: calc(100% / .28); }
+.cl.lft { left: 0; top: 0; width: 48%; height: 100%; }    .cl.lft > i { left: 0; top: 0; width: calc(100% / .48); height: 100%; }
+.cl.rgt { left: 52%; top: 0; width: 48%; height: 100%; }  .cl.rgt > i { left: calc(-100% * .52 / .48); top: 0; width: calc(100% / .48); height: 100%; }
 #roomLight { background: var(--light); animation: var(--flicker, none); }
 /* Neon stutter: steady most of the time, then a few quick hard blinks (the light, cards included). */
 @keyframes neonFlicker {
@@ -85,17 +109,13 @@ html, body {
 /* ---- NEON DIVE: dark plum wood; pink from the top, teal from below, violet spill from both sides */
 :root, html[data-theme="neon"] {
   --room: #0b0612; --tableBg: #140a1c; --swatch: #ff5fb0;
+  /* the coloured lights (top, sides, below) are drawn by ui.js "Club lights" in #clubFloor / #clubLight,
+     so they can cycle through colour combos; here only the wood and the plum wash */
   --floor:
-    radial-gradient(ellipse 120% 42% at 50% -6%, rgba(255,80,170,.26) 0 calc(40% - var(--ts)), rgba(255,80,170,.16) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(255,80,170,.07) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
-    /* the teal from below and the purple side glows moved to --shade / --light, so they fall on the cards too (#H) */
     repeating-linear-gradient(90deg, transparent 0 4.5cqw, rgba(10,0,14,.6) 4.5cqw 5.5cqw, transparent 5.5cqw 30cqw), /* centre plank 35.5–64.5cqw */
     repeating-linear-gradient(90deg, #33223e 0 5.5cqw, #2b1c35 5.5cqw 35.5cqw, #30203e 35.5cqw 65.5cqw, #33223e 65.5cqw 90cqw);
-  --shade:
-    radial-gradient(ellipse 130% 36% at 50% 108%, rgba(60,230,225,.26) 0 calc(40% - var(--ts)), rgba(60,230,225,.16) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(60,230,225,.07) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
-    linear-gradient(rgba(70,20,115,.14), rgba(70,20,115,.14));
-  --light: radial-gradient(ellipse 120% 42% at 50% -6%, rgba(255,80,170,.26) 0 calc(40% - var(--ts)), rgba(255,80,170,.15) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(255,80,170,.06) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
-    radial-gradient(ellipse 60% 70% at -12% 50%, rgba(150,90,255,.16) 0 calc(40% - var(--ts)), rgba(150,90,255,.09) calc(40% + var(--ts)) calc(70% - var(--ts)), transparent calc(70% + var(--ts))),
-    radial-gradient(ellipse 60% 70% at 112% 50%, rgba(150,90,255,.16) 0 calc(40% - var(--ts)), rgba(150,90,255,.09) calc(40% + var(--ts)) calc(70% - var(--ts)), transparent calc(70% + var(--ts))); /* purple from both sides, over the cards too */
+  --shade: linear-gradient(rgba(70,20,115,.14), rgba(70,20,115,.14));
+  --light: none;
   --flicker: none; /* neonFlicker 9s infinite — turned off */
   --grain: var(--woodGrain); --grainOp: .3;
   --cardEdge: rgba(40,0,55,.34); --cardTint: rgba(255,110,210,.10); --cardDim: rgba(55,30,80,.24);
@@ -637,7 +657,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   <main id="table">
     <div id="felt"><div id="feltLight"></div></div><!-- table + its light zoom with the cards; the grain texture stays fine -->
     <canvas id="etch"></canvas><!-- carvings in the wood (ui.js: Table carving) -->
-    <div id="stringLight"></div><!-- the moving string-light glow, on the table under the cards; kept OUT of #felt's blended grain group (moving parts in there flashed) -->
+    <div id="stringLight"></div>
+    <div id="clubFloor"></div><!-- club (neon) lights on the table, cross-fading colour combos (ui.js Club lights) --><!-- the moving string-light glow, on the table under the cards; kept OUT of #felt's blended grain group (moving parts in there flashed) -->
     <div id="world"><!-- everything on the table; zooms as one at the start -->
       <div id="lines"></div><!-- casino table only: white lines printed on the felt where the cards go -->
       <div id="intro"></div><!-- opening: deck plops in, everyone holds, cut, shuffle -->
@@ -651,6 +672,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     <div id="reveal"></div>
     <div id="roomShade"></div><!-- teal from below + dark corners, over the cards too -->
     <div id="roomLight"></div><!-- the room's main light, over the cards too; flickers with the fixture -->
+    <div id="clubLight"></div><!-- club lights over the cards too -->
     <button id="menuBtn" title="Menu" aria-label="Back to the menu"></button>
     <div id="netToast" hidden></div>
     <div id="leaveAsk" hidden>
@@ -2964,6 +2986,83 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     relightTimer = setTimeout(() => { const th = document.documentElement.dataset.theme; buildDLights(th); buildBulbs(th); }, 250);
   });
 
+  // ---- Club lights (neon room): the coloured lights cycle through colour combos, like a club.
+  // Each combo = [top, sides, below] colours, in the user's order. Every CLUB_STAY ms the hidden copy of
+  // each light layer is painted once with the next combo, then the two copies cross-fade (CSS, 2s).
+  // The cards' edge lines, tint and the badges' glow follow halfway through the fade.
+  const CLUB = [
+    { name: 'Classic', top: [255, 80, 170], side: [150, 90, 255], bot: [60, 230, 225] },
+    { name: 'Acid',    top: [170, 255, 70], side: [40, 230, 200], bot: [255, 60, 200] },
+    { name: 'Ocean',   top: [70, 140, 255], side: [40, 220, 255], bot: [170, 90, 255] },
+    { name: 'Sunset',  top: [255, 140, 60], side: [255, 60, 130], bot: [150, 70, 255] },
+    { name: 'Jungle',  top: [60, 255, 140], side: [255, 200, 60], bot: [40, 200, 255] },
+  ];
+  const CLUB_STAY = 4500; // ms on each combo (+ the 1.5s fade, set in style.css)
+  var clubNow = 0, clubFlip = 0, clubTimer = 0, clubDipTimer = 0;
+  // the light boxes: [parent, which light] (style.css .cl.*). The top light shines on the table
+  // (#clubFloor) and over the cards (#clubLight); the others only over the cards.
+  const CLUB_BOXES = [['clubFloor', 'top', 'floor'], ['clubLight', 'top', 'top'], ['clubLight', 'lft', 'lft'], ['clubLight', 'rgt', 'rgt'], ['clubLight', 'bot', 'bot']];
+  CLUB_BOXES.forEach(([parent, cls]) => {
+    const b = document.createElement('div');
+    b.className = 'cl ' + cls;
+    b.innerHTML = '<i></i><i></i>'; // 2 copies: the shown one + the next combo, cross-fading
+    $(parent).appendChild(b);
+  });
+  function clubPics(c) {
+    const a = (rgb, al) => 'rgba(' + rgb.join(',') + ',' + al + ')';
+    const step = (rgb, al) => // flat steps like the other room lights (--ts = edge softness)
+      `${a(rgb, al[0])} 0 calc(40% - var(--ts)), ${a(rgb, al[1])} calc(40% + var(--ts)) calc(65% - var(--ts)), ${a(rgb, al[2])} calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)`;
+    const side = (x) => `radial-gradient(ellipse 60% 70% at ${x} 50%, ${a(c.side, .16)} 0 calc(40% - var(--ts)), ${a(c.side, .09)} calc(40% + var(--ts)) calc(70% - var(--ts)), transparent calc(70% + var(--ts)))`;
+    return {
+      floor: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .16, .07])})`, // on the table, under the cards
+      top: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .15, .06])})`,   // over the cards too
+      lft: side('-12%'), rgt: side('112%'),
+      bot: `radial-gradient(ellipse 130% 36% at 50% 108%, ${step(c.bot, [.26, .16, .07])})`,
+    };
+  }
+  // Passing shadow: now and then one light dims for a moment, as if something off screen
+  // briefly got in its way (sometimes twice in a row). Opacity only, on that light's box = cheap.
+  function clubDip() {
+    const which = ['top', 'lft', 'rgt', 'bot'][Math.floor(Math.random() * 4)];
+    const low = 0.4 + Math.random() * 0.3, twice = Math.random() < 0.35;
+    const frames = twice
+      ? [{ opacity: 1 }, { opacity: low, offset: .15 }, { opacity: .9, offset: .35 }, { opacity: low + .1, offset: .5 }, { opacity: 1 }]
+      : [{ opacity: 1 }, { opacity: low, offset: .25 }, { opacity: low, offset: .45 }, { opacity: 1 }];
+    document.querySelectorAll('.cl.' + which).forEach((b) => b.animate(frames, { duration: twice ? 1100 : 800 + Math.random() * 500, easing: 'ease-in-out' }));
+    clubDipTimer = setTimeout(clubDip, 1500 + Math.random() * 3500);
+  }
+  function clubColours(c) { // card edge lines + tint, badge / button glow
+    const r = document.documentElement.style, glow = c.top.map((v) => Math.round(v * 0.85 + 255 * 0.15));
+    r.setProperty('--rimTop', 'rgba(' + glow.join(',') + ',.6)');
+    r.setProperty('--rimBot', 'rgba(' + c.bot.join(',') + ',.45)');
+    r.setProperty('--cardTint', 'rgba(' + glow.join(',') + ',.10)');
+    r.setProperty('--glow', 'rgb(' + glow.join(',') + ')');
+    r.setProperty('--glowRGB', glow.join(','));
+  }
+  function clubShow(i, instant) {
+    clubNow = i;
+    const pics = clubPics(CLUB[i]);
+    clubFlip ^= 1;
+    CLUB_BOXES.forEach(([parent, cls, key]) => {
+      const [x, y] = $(parent).querySelector('.cl.' + cls).children, show = clubFlip ? y : x, hide = clubFlip ? x : y;
+      show.style.background = pics[key]; // painted once; then only the fade runs
+      if (instant) { show.style.transition = hide.style.transition = 'none'; }
+      show.classList.add('on'); hide.classList.remove('on');
+      if (instant) { show.getBoundingClientRect(); show.style.transition = hide.style.transition = ''; }
+    });
+    clubColours(CLUB[i]); // accents glide along with the lights (registered colours, style.css)
+  }
+  function clubLights(theme) {
+    clearInterval(clubTimer); clearTimeout(clubDipTimer); clubTimer = 0;
+    if (theme !== 'neon') { // other rooms use their own theme colours
+      ['--rimTop', '--rimBot', '--cardTint', '--glow', '--glowRGB'].forEach((p) => document.documentElement.style.removeProperty(p));
+      return;
+    }
+    clubShow(0, true); // always opens on Classic
+    clubTimer = setInterval(() => { if (!document.hidden) clubShow((clubNow + 1) % CLUB.length); }, CLUB_STAY + 1500);
+    clubDipTimer = setTimeout(clubDip, 2000);
+  }
+
   function setTheme(name) {
     if (!THEMES.includes(name)) name = THEMES[0];
     const moved = document.documentElement.dataset.theme !== name;
@@ -2971,6 +3070,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (moved) etchClear(); // carvings stay in the room they were made in
     buildDLights(name);
     buildBulbs(name);
+    if (moved || !clubTimer) clubLights(name);
     try { localStorage.setItem('champaign.theme', name); } catch (e) { /* ignore */ }
   }
   try { setTheme(localStorage.getItem('champaign.theme')); } catch (e) { setTheme(THEMES[0]); }
