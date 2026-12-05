@@ -1,0 +1,3116 @@
+<!doctype html>
+<html lang="en" data-theme="neon">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Champaign</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Limelight&display=swap');
+/* Champaign — portrait phone table (layout from the mockup).
+   Everything is sized from the table box: cqw = % of table width, cqh = % of table height. */
+:root {
+  --table: #314747;   /* same green as the Godot ColorRect */
+  --gold: #ffd54a;
+  --ink: #f3efe6;
+  --slip: #7ff;
+  --vegas: 'Limelight', Georgia, serif; /* classy Vegas marquee for any game text */
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--room); color: var(--ink); /* the dark room around the table */
+  font-family: system-ui, "Segoe UI", sans-serif;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;          /* no double-tap zoom */
+  -webkit-touch-callout: none;         /* no long-press image menu */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The table: full phone screen; on a wide screen, a phone-shaped strip in the middle. */
+#table {
+  position: relative; margin: 0 auto; height: 100%;
+  width: min(100%, 56vh); width: min(100%, 56dvh);
+  overflow: hidden; container-type: size;
+  background: var(--tableBg);
+}/* ============================================================ THEMES
+   Four rooms, picked with the top-left button (saved in this browser).
+   Each theme only sets variables; the layers below are the same for all:
+     #feltLight  = table surface + its light (zooms with the cards)
+     #felt::after= grain texture (wood or felt), does NOT zoom so stays crisp
+     #roomShade / #roomLight = plain see-through light laid OVER the cards too,
+                   so cards sit in the room (no blend modes, no blur: cheap on phones)
+   All light falls off in hard flat steps, to match the flat cards. */
+#felt { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
+/* moving string-light glow: its own layer, outside #felt's blended grain (moving parts in there made the light flash on redraws) */
+#stringLight { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: layout paint style; }
+#etch { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* table carvings */
+#table { touch-action: none; } /* a finger drag carves the table instead of panning the page */
+/* one per side, drawn by ui.js washLoop. 4cqw bigger than the table all round (WASH_PAD), so when a
+   gust sways it the canvas's cut-off edge never slides into view (it showed as a darker line) */
+.washCanvas { position: absolute; left: -4cqw; top: -4cqw; width: calc(100% + 8cqw); height: calc(100% + 8cqw); }
+#feltLight { position: absolute; inset: 0; transition: scale .65s cubic-bezier(.6,0,.3,1); background: var(--floor); }
+#felt::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: var(--grain); background-size: 200px 200px; mix-blend-mode: overlay; opacity: var(--grainOp); }
+#table.zoomed #feltLight { scale: var(--zoom); }
+#roomShade, #roomLight { position: absolute; inset: 0; pointer-events: none; z-index: 70;
+  transition: scale .65s cubic-bezier(.6,0,.3,1); }
+/* the over-the-cards light zooms with the table, so its steps stay lined up with the table's own light */
+#table.zoomed #roomShade, #table.zoomed #roomLight { scale: var(--zoom); }
+#roomShade { background: var(--shade); }
+#roomLight { background: var(--light); animation: var(--flicker, none); }
+/* Neon stutter: steady most of the time, then a few quick hard blinks (the light, cards included). */
+@keyframes neonFlicker {
+  0%, 82%, 100% { opacity: 1; }
+  83% { opacity: .25; } 84% { opacity: 1; } 85.5% { opacity: .4; } 86% { opacity: .9; }
+  87% { opacity: .15; } 88.5% { opacity: 1; }
+}
+/* Old bulb: a lazy little dip now and then, never a full blink. */
+@keyframes bulbDip {
+  0%, 70%, 100% { opacity: 1; }
+  72% { opacity: .55; } 74% { opacity: .9; } 75.5% { opacity: .65; } 78% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { #roomLight { animation: none; } }
+
+:root {
+  /* light edge softness (tuned with the sliders, ui.js): --ts table lights, --bs string-light bulbs */
+  --ts: 1.5%; --bs: 7%;
+  --outline: 0 0 0 1px rgba(0,0,0,.85); /* thin black line round every card (panel button turns it off) */
+  --woodGrain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .012' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --feltGrain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Cards carry most of the room's colour and darkness in their own paper (--cardDim/Tint/Edge),
+   so every card looks the same everywhere, from the first deal (flying cards included) to the
+   pile. The --shade layer adds an even room-colour wash over the whole screen, cards too. */
+
+/* ---- NEON DIVE: dark plum wood; pink from the top, teal from below, violet spill from both sides */
+:root, html[data-theme="neon"] {
+  --room: #0b0612; --tableBg: #140a1c; --swatch: #ff5fb0;
+  --floor:
+    radial-gradient(ellipse 120% 42% at 50% -6%, rgba(255,80,170,.26) 0 calc(40% - var(--ts)), rgba(255,80,170,.16) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(255,80,170,.07) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
+    radial-gradient(ellipse 130% 36% at 50% 108%, rgba(60,230,225,.18) 0 calc(40% - var(--ts)), rgba(60,230,225,.11) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(60,230,225,.05) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
+    radial-gradient(ellipse 60% 70% at -12% 50%, rgba(150,90,255,.16) 0 calc(40% - var(--ts)), rgba(150,90,255,.09) calc(40% + var(--ts)) calc(70% - var(--ts)), transparent calc(70% + var(--ts))),
+    radial-gradient(ellipse 60% 70% at 112% 50%, rgba(150,90,255,.16) 0 calc(40% - var(--ts)), rgba(150,90,255,.09) calc(40% + var(--ts)) calc(70% - var(--ts)), transparent calc(70% + var(--ts))), /* same purple glow, right side */
+    repeating-linear-gradient(90deg, transparent 0 4.5cqw, rgba(10,0,14,.6) 4.5cqw 5.5cqw, transparent 5.5cqw 30cqw), /* centre plank 35.5–64.5cqw */
+    repeating-linear-gradient(90deg, #33223e 0 5.5cqw, #2b1c35 5.5cqw 35.5cqw, #30203e 35.5cqw 65.5cqw, #33223e 65.5cqw 90cqw);
+  --shade:
+    radial-gradient(ellipse 130% 36% at 50% 108%, rgba(60,230,225,.14) 0 calc(40% - var(--ts)), rgba(60,230,225,.08) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(60,230,225,.035) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
+    linear-gradient(rgba(70,20,115,.14), rgba(70,20,115,.14));
+  --light: radial-gradient(ellipse 120% 42% at 50% -6%, rgba(255,80,170,.26) 0 calc(40% - var(--ts)), rgba(255,80,170,.15) calc(40% + var(--ts)) calc(65% - var(--ts)), rgba(255,80,170,.06) calc(65% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3));
+  --flicker: none; /* neonFlicker 9s infinite — turned off */
+  --grain: var(--woodGrain); --grainOp: .3;
+  --cardEdge: rgba(40,0,55,.34); --cardTint: rgba(255,110,210,.10); --cardDim: rgba(55,30,80,.24);
+  --rimTop: rgba(255,110,190,.6); --rimBot: rgba(70,230,225,.45);
+  --handShadow: #150a1c; --glow: #ff6ec4; --glowRGB: 255,110,196;
+}
+
+/* ---- DIVE BAR: worn brown wood, NO lamp overhead (moody): only very warm string lights
+        down the left and right sides (bulbs built in ui.js). Cards amber + dim to match. */
+html[data-theme="dive"] {
+  --room: #100702; --tableBg: #1c1008; --swatch: #d9892e;
+  --floor:
+    linear-gradient(rgba(255,130,30,.06), rgba(255,130,30,.06)),
+    /* planks shifted so one sits exactly in the middle of the table (38.5–61.5cqw); ui.js ETCH_WOOD matches */
+    repeating-linear-gradient(90deg, transparent 0 13.5cqw, rgba(30,12,2,.55) 13.5cqw 14.5cqw, transparent 14.5cqw 24cqw),    repeating-linear-gradient(90deg, #7a4526 0 14.5cqw, #693b1f 14.5cqw 38.5cqw, #82502c 38.5cqw 62.5cqw, #7a4526 62.5cqw 72cqw);
+  --shade: linear-gradient(rgba(40,15,0,.24), rgba(40,15,0,.24)); /* no oval edge fall-off: the string lights own the edges */
+  --light: none;
+  --flicker: none;
+  --grain: var(--woodGrain); --grainOp: .38;
+  --cardEdge: rgba(40,15,0,.38); --cardTint: rgba(255,150,50,.16); --cardDim: rgba(70,40,15,.28);
+  --rimTop: rgba(255,170,80,.5); --rimBot: rgba(255,160,70,.35);
+  --handShadow: #1e1007; --glow: #ffa040; --glowRGB: 255,160,64;
+}
+/* ---- VEGAS LOUNGE: green felt in a padded oxblood rail with brass trim, carpet beyond, steady gold spotlight */
+html[data-theme="vegas"] {
+  --room: #0e0b12; --tableBg: #141018; --swatch: #3f6b57;
+  --floor:
+    radial-gradient(ellipse 150% 92% at 50% 50%, #3f6b57 0 54%, #c9a45a 54% 55%, #6a1f26 55% 63%, #4a141a 63% 64%, transparent 64%),
+    repeating-linear-gradient(45deg, #141018 0 14px, #1c1520 14px 28px);
+  --shade:
+    radial-gradient(ellipse 95% 52% at 50% 50%, transparent 0 calc(100% - var(--ts) * 4 / 3), rgba(0,8,4,.18) calc(100% + var(--ts) * 4 / 3) calc(115% - var(--ts) * 4 / 3), rgba(0,8,4,.34) calc(115% + var(--ts) * 4 / 3)),
+    linear-gradient(rgba(70,50,15,.07), rgba(70,50,15,.07));
+  --light: radial-gradient(ellipse 95% 52% at 50% 50%, rgba(255,225,150,.15) 0 calc(45% - var(--ts)), rgba(255,225,150,.08) calc(45% + var(--ts)) calc(70% - var(--ts)), rgba(255,225,150,.035) calc(70% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3));
+  --flicker: none;
+  --grain: var(--feltGrain); --grainOp: .4;
+  --cardEdge: rgba(5,25,15,.28); --cardTint: rgba(255,225,160,.09); --cardDim: rgba(40,45,40,.18);
+  --rimTop: rgba(255,235,180,.5); --rimBot: rgba(0,0,0,.18);
+  --handShadow: #1c3329; --glow: #f2cf6b; --glowRGB: 242,207,107;
+}
+
+/* ---- RED BACK ROOM (vintage): faded brick-red felt, dark wood edge, everything a little sepia and yellowed */
+html[data-theme="backroom"] {
+  --room: #0c0805; --tableBg: #2a1a0e; --swatch: #8a3a2a;
+  --floor:
+    radial-gradient(ellipse 95% 52% at 50% 50%, rgba(255,205,130,.14) 0 calc(45% - var(--ts)), rgba(255,205,130,.08) calc(45% + var(--ts)) calc(70% - var(--ts)), rgba(255,205,130,.035) calc(70% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
+    linear-gradient(rgba(170,130,70,.05), rgba(170,130,70,.05)),
+    radial-gradient(ellipse 160% 96% at 50% 50%, #6a1a22 0 58%, #3b2616 58% 66%, #2a1a0e 66%);
+  --shade:
+    radial-gradient(ellipse 95% 52% at 50% 50%, transparent 0 calc(100% - var(--ts) * 4 / 3), rgba(20,8,0,.3) calc(100% + var(--ts) * 4 / 3) calc(115% - var(--ts) * 4 / 3), rgba(20,8,0,.52) calc(115% + var(--ts) * 4 / 3)),
+    linear-gradient(rgba(110,75,35,.10), rgba(110,75,35,.10));
+  --light: radial-gradient(ellipse 95% 52% at 50% 50%, rgba(255,210,140,.12) 0 calc(45% - var(--ts)), rgba(255,210,140,.06) calc(45% + var(--ts)) calc(70% - var(--ts)), rgba(255,210,140,.025) calc(70% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3));
+  --flicker: none;
+  --grain: var(--feltGrain); --grainOp: .45;
+  --cardEdge: rgba(40,15,5,.36); --cardTint: rgba(220,170,100,.16); --cardDim: rgba(110,80,45,.22);
+  --rimTop: rgba(255,215,150,.5); --rimBot: rgba(20,8,0,.22);
+  --handShadow: #2a120c; --glow: #ffd27a; --glowRGB: 255,210,122;
+}
+
+/* Every card's shadow drops straight DOWN the screen, in every room (was: away from the lamp).
+   A box-shadow turns with its card, so .card turns its offset back by the card's angle (--rot,
+   inherited from its rail / set per card; the pile uses --pr). --shd = how far it drops.
+   Cards lying flat on the table (pile) drop less than ones held or standing up. */
+:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"]) :is(.rail, #myHand, #reveal) { --shd: 4px; }
+:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"]) :is(#pile, #fx, .istack) { --shd: 1.5px; }
+:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"]) :is(#deck, .istack.toDeck, .card.ghost) { --shd: 4px; } /* ghost = a card leaving the deck */
+
+/* ---- CHRISTMAS: pine felt, red rail, NO lamp overhead (moody): red/green/gold/blue string
+        lights scattered all round the edges, marquee-style (bulbs built in ui.js). */
+html[data-theme="xmas"] {
+  --room: #070504; --tableBg: #100a08; --swatch: #c8283a;
+  /* dark room lit only by vintage string lights: all their colours together add up to a warm
+     amber glow in the middle. Warmer olive-pine felt + brick rail, warm dark wash, warm card tint.
+     (was: felt #1f4a33, rail #7a1622, surround #140c0a, wash rgba(0,8,4,.36), cool card tint) */
+  --floor:
+    radial-gradient(ellipse 110% 70% at 50% 50%, rgba(255,160,70,.11), rgba(255,160,70,.05) 70%, transparent 100%),
+    /* dark wood planks (was green felt + red rail: radial #2b4a2a 0 58%, #7c1c18 58% 66%, #170d08 66%) */
+    /* planks shifted so one sits exactly in the middle of the table (37.5–62.5cqw); ui.js ETCH_WOOD matches */
+    repeating-linear-gradient(90deg, transparent 0 10.5cqw, rgba(8,3,0,.6) 10.5cqw 11.5cqw, transparent 11.5cqw 26cqw),    repeating-linear-gradient(90deg, #3d2516 0 11.5cqw, #331e11 11.5cqw 37.5cqw, #43291a 37.5cqw 63.5cqw, #3d2516 63.5cqw 78cqw);
+  --shade: linear-gradient(rgba(28,12,0,.34), rgba(28,12,0,.34)); /* no oval edge fall-off: the string lights own the edges */
+  --light: none;
+  --flicker: none;
+  --grain: var(--woodGrain); --grainOp: .38;
+  --cardEdge: rgba(30,14,4,.36); --cardTint: rgba(255,180,110,.10); --cardDim: rgba(40,24,10,.26);
+  --rimTop: rgba(255,90,90,.5); --rimBot: rgba(90,230,120,.4);
+  --handShadow: #1a1008; --glow: #ffd25a; --glowRGB: 255,210,90;
+}
+:is(html[data-theme="dive"], html[data-theme="xmas"]) :is(.rail, #myHand, #reveal) { --shd: 3px; }
+/* ---- DISSOLVE LIGHT EDGES (html.dissolve, switched on in ui.js: DISSOLVE = true).
+   The light pools and dark fall-offs are taken out of the gradients here and drawn ONCE by
+   ui.js into a picture (canvas .dlight in #feltLight / #roomShade / #roomLight) whose step
+   edges are a spray of sharp pixels, like the card backs. To undo: DISSOLVE = false. */
+.dlight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
+html:not(.dissolve) .dlight { display: none; }
+html.dissolve[data-theme="neon"] {
+  --floor:
+    repeating-linear-gradient(90deg, transparent 0 4.5cqw, rgba(10,0,14,.6) 4.5cqw 5.5cqw, transparent 5.5cqw 30cqw), /* centre plank 35.5–64.5cqw */    repeating-linear-gradient(90deg, #33223e 0 5.5cqw, #2b1c35 5.5cqw 35.5cqw, #30203e 35.5cqw 65.5cqw, #33223e 65.5cqw 90cqw);
+  --shade: linear-gradient(rgba(70,20,115,.14), rgba(70,20,115,.14));
+  --light: none;
+}
+html.dissolve[data-theme="dive"] { --shade: linear-gradient(rgba(40,15,0,.24), rgba(40,15,0,.24)); }
+html.dissolve[data-theme="vegas"] { --shade: linear-gradient(rgba(70,50,15,.07), rgba(70,50,15,.07)); --light: none; }
+html.dissolve[data-theme="backroom"] {
+  --floor:
+    linear-gradient(rgba(170,130,70,.05), rgba(170,130,70,.05)),
+    radial-gradient(ellipse 160% 96% at 50% 50%, #6a1a22 0 58%, #3b2616 58% 66%, #2a1a0e 66%);
+  --shade: linear-gradient(rgba(110,75,35,.10), rgba(110,75,35,.10));
+  --light: none;
+}
+html.dissolve[data-theme="xmas"] { --shade: linear-gradient(rgba(0,12,6,.24), rgba(0,12,6,.24)); }
+/* dissolve bulbs: the picture is set per bulb by ui.js */
+html.dissolve .bulb { background: var(--bulbImg) center / 100% 100% no-repeat; image-rendering: pixelated; }
+
+/* string-light bulb pool: stepped rings (same 45/70/100 rule), steady (no twinkle) */
+.bulbSide { position: absolute; inset: 0; pointer-events: none; } /* one string of bulbs; JS sways it in the wind */
+.bulb { position: absolute; width: 46cqw; height: 46cqw; transform: translate(-50%, -50%); pointer-events: none;
+  /* small bulbs hung up high: one even circle of light each, edge just a little soft */
+  background: radial-gradient(closest-side, rgba(var(--c), calc(var(--a) * .6)) 0 calc(87% - var(--bs)), transparent calc(87% + var(--bs))); }
+/* string lights as a lumpy wash (ui.js STRING_LOOK = 'wash'): soft lumps drifting around each
+   other, so the glow's inner edge wobbles. Only translate/scale move (no filter: cheap).
+   --bs (string slider) = softness: low = firmer lumps, high = blurrier. */
+@keyframes drift {
+  0%, 100% { translate: 0 0; scale: 1; }
+  25% { translate: var(--dx) calc(var(--dy) * -1); scale: 1.12; }
+  50% { translate: calc(var(--dx) * -.6) var(--dy); scale: .9; }
+  75% { translate: calc(var(--dx) * .4) calc(var(--dy) * .7); scale: 1.06; }
+}
+.lump { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  animation: drift 5s ease-in-out infinite; animation-duration: calc(var(--dur, 5s) / var(--ws, 1));
+  background: radial-gradient(closest-side, rgba(var(--c), var(--a)) 0 max(0%, calc(40% - var(--bs) * 3)),
+    rgba(var(--c), calc(var(--a) * .6)) 45%, transparent 100%); }
+html.dissolve .lump { background: var(--lumpImg) center / 100% 100% no-repeat; image-rendering: pixelated; } /* grainy */
+.lump.still { animation: none; } /* the over-the-cards copy stays put: half the moving parts */
+@media (prefers-reduced-motion: reduce) { .lump { animation: none; } }
+
+/* theme button: a small round swatch, top-left; tap = next room */
+#themeBtn { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
+  z-index: 80; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--swatch); border: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.18); }
+html.noOutline { --outline: 0 0 0 0 transparent; } /* trial: cards with only their drop shadow */
+/* light-softness sliders (trial, until the values are locked in): button next to the room swatch */
+#softBtn { position: absolute; left: calc(max(10px, env(safe-area-inset-left, 0px)) + 32px); top: calc(10px + env(safe-area-inset-top, 0px));
+  z-index: 80; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 13px; line-height: 22px;
+  background: #222; color: #fff; border: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.18); }
+#softPanel { position: absolute; left: 10px; right: 10px; top: calc(42px + env(safe-area-inset-top, 0px)); z-index: 90;
+  padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.82); color: #fff; font: 14px system-ui, sans-serif; }
+#softPanel label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+#softPanel label span { width: 6.5em; }
+#softPanel input { flex: 1; }
+#softPanel output { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+#softPanel button { font: inherit; margin-top: 4px; padding: 3px 10px; }
+/* Online play: 👥 button + its panel (same look as the softness panel) */
+#netBtn { position: absolute; left: calc(max(10px, env(safe-area-inset-left, 0px)) + 64px); top: calc(10px + env(safe-area-inset-top, 0px));
+  z-index: 80; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 12px; line-height: 22px;
+  background: #222; color: #fff; border: 0; box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.18); }
+#netBtn.on { background: var(--glow); }
+#netPanel { position: absolute; left: 10px; right: 10px; top: calc(42px + env(safe-area-inset-top, 0px)); z-index: 90;
+  padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.85); color: #fff; font: 15px system-ui, sans-serif; }
+#netPanel label { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
+#netPanel input { font: inherit; padding: 4px 6px; border-radius: 6px; border: 0; }
+#netPanel label input { flex: 1; }
+#netStart1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#netStart1[hidden] { display: none; }
+#netCode { width: 4.2em; text-transform: uppercase; letter-spacing: .15em; text-align: center; }
+#netPanel button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 0; background: #444; color: #fff; }
+#netPanel #netGoBtn { background: var(--glow); color: #000; margin-top: 6px; }
+#netPanel .or { opacity: .6; }
+#netStatus { margin-top: 8px; }
+#netStatus b { font-size: 26px; letter-spacing: .2em; color: var(--glow); }
+#netList { margin: 6px 0 0; padding-left: 1.4em; }
+
+/* ------------------------------------------------------------------ Cards */
+.card {
+  --ch: calc(var(--cw, 20cqw) * 722 / 472);
+  position: absolute;
+  width: var(--cw, 20cqw); height: var(--ch);
+  border-radius: calc(var(--cw, 20cqw) * .07);
+  /* Lit like the room (colours from the theme): edges falling into shadow, a tint
+     of the room light, and the paper dimmed a touch so cards don't glow white */
+  --lamp: radial-gradient(ellipse 130% 105% at 50% 38%, transparent 40%, var(--cardEdge) 100%),
+          linear-gradient(var(--cardTint), var(--cardTint)),
+          linear-gradient(var(--cardDim), var(--cardDim));
+  background: var(--lamp), url(sprites/card_blank.png) center / 100% 100% no-repeat #f2dccb;
+  /* every card casts a soft shadow, so overlapping cards stay readable */
+  /* shadow drops straight down the screen: offset turned back by the card's angle (see --shd notes) */
+  --sh: calc(var(--shd, 3px) * sin(var(--rot, 0deg))) calc(var(--shd, 3px) * cos(var(--rot, 0deg)));
+  --drop: var(--outline), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); /* hard-edged, no blur */
+  box-shadow: var(--drop);
+  transition: transform .14s ease, box-shadow .12s ease, filter .12s ease;
+}
+/* rim light: thin hard line on the top edge (room light) and bottom edge (bounce / shadow); turns with the card */
+.card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 calc(var(--cw, 20cqw) * .022) 0 var(--rimTop), inset 0 calc(var(--cw, 20cqw) * -.018) 0 var(--rimBot); }
+.card.back { background: var(--lamp), url(sprites/card_back.png) center / 100% 100% no-repeat #8c1d2c; }.card img { position: absolute; pointer-events: none; }
+/* Positions copied from the Godot card scene, as % of the 472x722 card. */
+.card .r  { left: 2.5%; top: 1.8%; height: 12.7%; }
+.card .r2 { right: 2.5%; bottom: 1.8%; height: 12.7%; transform: rotate(180deg); }
+.card .s  { left: 2.5%; top: 14.4%; height: 10.3%; }
+.card .s2 { right: 2.5%; bottom: 14.4%; height: 10.3%; transform: rotate(180deg); }
+.card .m  { left: 50%; top: 50%; height: 22.2%; transform: translate(-50%, -50%); }
+
+/* States (glow only — each area decides how cards lift) */
+/* Tight outline glows (not big blurs) so a fanned hand doesn't melt together */
+/* Hard-edged outlines (no blur) so a fanned hand doesn't melt together */
+/* Prompts use the theme's --glow: same colour family as the rim light, but solid and bright */
+.card.playable  { cursor: pointer; box-shadow: 0 0 0 2.5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
+.card.selected  { cursor: pointer; box-shadow: 0 0 0 3px #fff, var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
+/* Slip-in match (a match you haven't played yet): a sheen flashes across it */
+@keyframes sheen { 0% { background-position: 160% 0; } 45%, 100% { background-position: -60% 0; } }
+.card.slippable { cursor: pointer; }
+.card.slippable::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  /* glow-coloured edges so it shows on the white face, bright core so it shows over the ink */
+  background: linear-gradient(115deg, rgba(var(--glowRGB),0) 36%, rgba(var(--glowRGB),.6) 45%, rgba(255,255,255,.95) 50%,
+                                      rgba(var(--glowRGB),.6) 55%, rgba(var(--glowRGB),0) 64%) no-repeat;
+  background-size: 250% 100%;
+  animation: sheen 1.2s ease-in-out infinite;
+}
+.card.pickable  { cursor: pointer; }
+.card.dim       { filter: brightness(.55) saturate(.7); }
+.card.swipeable { touch-action: none; }
+/* held card lifts off the table: a touch bigger, shadow falls further away */
+.card.dragging  { z-index: 60; transition: none; scale: 1.08;
+                  box-shadow: var(--outline), -7px 12px 0 rgba(0,0,0,.28); }
+.card.ghost     { position: absolute; z-index: 65; pointer-events: none; } /* in #table, under the room light (70) */
+
+/* ------------------------------------------------------------ Edge seats
+   Each player's table cards are a "rail" laid out as if at the bottom edge,
+   then rotated to their own edge (top = 180°, left = 90°, right = -90°).
+   --show = how far the rail pokes onto the screen. */
+/* Start-of-game "who's lowest": the table zooms way in, leaving just green */
+#world { position: absolute; inset: 0; transition: scale .65s cubic-bezier(.6,0,.3,1); }
+#table.zoomed #world { scale: var(--zoom); }
+/* zoom = start-reveal card size / table card size (36cqw / 23cqw), so the table grows exactly as much as the cards do */
+#table { --zoom: 1.57; }
+/* while zoomed, the deck slides off the top and my hand off the bottom (no fading), and come back on zoom-out */
+#deck, #myHand { transition: translate .65s cubic-bezier(.6,0,.3,1); }
+#table.zoomed #deck { translate: 0 -45cqh; }
+#table.zoomed #myHand { translate: 0 50cqh; }
+#seats { position: absolute; inset: 0; }
+
+/* Opening: deck plops in the middle and deals (JS drives it) */
+#table.dealIntro #seats .slot .card, #table.dealIntro #seats .shadowHand,
+#table.dealIntro #myHand .card { visibility: hidden; }
+#intro { position: absolute; inset: 0; pointer-events: none; }
+.istack { --cw: 23cqw; position: absolute; left: 50cqw; top: 50cqh;
+  width: var(--cw); height: calc(var(--cw) * 722 / 472);
+  margin: calc(var(--cw) * -722 / 944) 0 0 calc(var(--cw) / -2);
+  pointer-events: auto; touch-action: none; z-index: 1;
+  transition: translate .3s cubic-bezier(.3,.7,.3,1), rotate .3s ease, transform .26s ease; }
+.istack .card { left: 0; top: 0; }
+.istack.toDeck { transition: translate .65s cubic-bezier(.6,0,.3,1), rotate .65s cubic-bezier(.6,0,.3,1); }
+/* its shadow eases into the real deck's shadow while it turns, so the hand-over doesn't pop */
+.istack.toDeck .card { transition: box-shadow .65s cubic-bezier(.6,0,.3,1); }
+#table.tantrumOn #seats { z-index: 44; }
+#table.dealIntro #seats { z-index: 2; } /* dealt cards leave over the top of the deck, not from under it */
+.rail {
+  --cw: 23cqw; --gap: 4cqw; --peek: 2.6cqw; --show: 11cqw;
+  position: absolute; left: var(--ax); top: var(--ay);
+  width: calc(var(--cw) * 3 + var(--gap) * 2);
+  height: calc(var(--cw) * 722 / 472 + var(--peek));
+  transform: translate(-50%, -50%) rotate(var(--rot)) translateY(calc(50% - var(--show)));
+  transition: transform .3s ease, translate .45s ease;
+}
+.rail.raised { --show: calc(var(--cw) * .95); z-index: 2; } /* playing from the table: slide the cards into view
+   (z 2: over the deck, z 1 — the top player's picked card reaches it) */
+.slot { position: absolute; top: 0; width: var(--cw); height: 100%;
+        left: calc(var(--i) * (var(--cw) + var(--gap))); }
+.slot .card.back { top: 0; left: 0; }
+.slot .card.up   { top: var(--peek); left: 0; }
+.rail .slot .card.selected { transform: translateY(-22%); }
+.rail.turn .slot .card { box-shadow: 0 0 0 2.5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
+
+/* Faint shadow of each opponent's hand (later: live, as they sift).
+   Cards are solid; the see-through is on the whole group, so overlaps
+   don't get darker — the hand reads as one even shape. */
+/* Cast from a light above, as if the hand is held a few inches over the
+   table: big, one even shade, edges just slightly soft. */
+/* NO filter: blur here: a blur filter makes the browser redo layers each time a shadow hand
+   changes or the table zooms, which showed as the whole lighting flashing. The soft edge is a
+   small blurred box-shadow instead (the group's opacity still keeps overlaps from darkening). */
+.shadowHand { position: absolute; left: 50%; top: calc(var(--peek) - 8cqw); width: 0; z-index: 3;
+  pointer-events: none; opacity: .4; isolation: isolate; }
+.shadowHand .card { --cw: 30cqw; left: calc(var(--x) - var(--cw) / 2); top: 0;
+  transform-origin: 50% 120%; transform: rotate(var(--rot));
+  transition: left .25s ease, transform .25s ease; } /* the rest close up / spread out as cards come and go */
+.shadowHand .card.back { background: var(--handShadow); box-shadow: 0 0 2px 1px var(--handShadow); }
+.shadowHand .card::before { content: none; } /* shadows get no rim light */
+
+/* ------------------------------------------------------------------ Deck */
+/* Explicit layers (iPhone Safari can mis-order unnumbered ones while cards
+   animate): deck 1 < pile 2 < my hand 3, so played cards always pass OVER the deck. */
+#deck {
+  --cw: 23cqw; --rot: 90deg; position: absolute; left: 50cqw; top: 17cqh; z-index: 1;
+  width: var(--cw); height: calc(var(--cw) * 722 / 472);
+  transform: translate(-50%, -50%) rotate(var(--rot));
+}
+.istack.toDeck { --rot: 90deg; } /* the intro stack turning into the deck: shadow matches the deck's */
+
+/* ---- Casino table lines (vegas only): white boxes printed on the felt where the cards go */
+#lines { position: absolute; inset: 0; pointer-events: none; display: none; }
+html[data-theme="vegas"] #lines { display: block; }
+/* fancy poker-table look: thin champagne-gold double lines (border + an outline a little way out) */
+#lines { --lg: rgba(236,210,150,.6); --lg2: rgba(236,210,150,.32); }
+#lines i { position: absolute; border: 1.5px solid var(--lg); border-radius: 2cqw;
+  outline: 1px solid var(--lg2); outline-offset: 1.2cqw; }
+#lines .lnDeck { left: 50cqw; top: 17cqh; width: 27cqw; height: calc(23cqw * 722 / 472 + 4cqw);
+  transform: translate(-50%, -50%) rotate(90deg); }
+#lines .lnPile { left: 50cqw; top: 50cqh; width: 44cqw; height: 44cqw; border-radius: 50%; transform: translate(-50%, -50%);
+  outline-offset: 2cqw; }
+/* the "racetrack": a double oval inside the padded rail, following the felt's edge */
+#lines .lnTrack { left: 50cqw; top: 50cqh; width: 141cqw; height: 86cqh; border-radius: 50%; transform: translate(-50%, -50%);
+  outline-offset: 1.6cqw; }
+/* same box + turn as a .rail at rest, one outline round each table-card slot */
+.lnRail { position: absolute; left: var(--ax); top: var(--ay);
+  width: calc(23cqw * 3 + 4cqw * 2); height: calc(23cqw * 722 / 472 + 2.6cqw);
+  transform: translate(-50%, -50%) rotate(var(--rot)) translateY(calc(50% - 11cqw)); }
+.lnRail i { top: -1.5cqw; bottom: -1.5cqw; width: 26cqw; left: calc(var(--i) * 27cqw - 1.5cqw); }
+#deck .card { left: 0; top: 0; }
+
+/* ------------------------------------------------------------------ Pile */
+#pile { --cw: 21cqw; position: absolute; left: 50cqw; top: 50cqh; z-index: 2;
+        width: 46cqw; height: 46cqw; transform: translate(-50%, -50%); }
+#pile .card { left: 50%; top: 50%; }
+/* Pile cards are each turned a different way, and a box-shadow turns with its card. So the
+   shadow offset is turned BACK by the card's angle (--pr, set in ui.js): every card in the
+   stack casts its shadow the same way on screen. --psx/--psy = that screen direction. */
+:is(#pile, #fx) .card {
+  --sh: calc(var(--shd, 3px) * sin(var(--pr, 0deg))) calc(var(--shd, 3px) * cos(var(--pr, 0deg)));
+}
+@keyframes ring { 50% { box-shadow: 0 0 0 4px rgba(var(--glowRGB),.75), 0 0 0 9px rgba(var(--glowRGB),.25); } } /* hard steps, no blur */
+#pile.pickable { cursor: pointer; }
+#pile.pickable::after { content: ""; position: absolute; inset: 4%; border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(var(--glowRGB),.35); animation: ring 1s ease-in-out infinite; pointer-events: none; }
+@keyframes nope { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+#pile.nope { animation: nope .18s 2; }
+/* Burned cards: copied here (same spot as the pile) and wiped off the screen */
+#fx { --cw: 21cqw; position: absolute; left: 50cqw; top: 50cqh; width: 46cqw; height: 46cqw;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 55; } /* above my hand: a pickup slides over it */
+#fx .card { left: 50%; top: 50%; }
+/* Win tantrum: everyone's hands flung onto the table */
+#tantrum { position: absolute; inset: 0; pointer-events: none; z-index: 46; }
+#tantrum .card { --cw: 21cqw; left: 0; top: 0; }
+#tantrum .tossedHand { position: absolute; width: 0; height: 0; }
+
+/* ------------------------------------------------------------- My hand
+   A fan around one anchor point. JS sets each card's --x (spread) and --rot;
+   --lift raises it, --push shoves neighbours aside while you sift. */
+#myHand { --cw: 21cqw; position: absolute; left: 50cqw; top: 79cqh; width: 0; height: 0; z-index: 3; }
+#myHand .card {
+  left: calc(var(--x, 0px) - var(--cw) / 2); top: calc(var(--cw) * -.765);
+  transform-origin: 50% 130%;
+  transform: translate(var(--push, 0px), calc(var(--arc, 0px) + var(--lift, 0px))) rotate(var(--rot, 0deg));
+  touch-action: none;
+}
+#myHand .card.playable { --lift: calc(21cqw * -.07); }
+#myHand .card.slippable { --lift: calc(21cqw * -.16); }
+#myHand .card.selected { --lift: calc(21cqw * -.32); }
+#myHand .card.focus    { --lift: calc(21cqw * -.5); z-index: 30; }
+#myHand .card.grouped  { --lift: calc(21cqw * -.42); } /* matches lifted with the held card */
+#myHand.setup .card.focus { --lift: calc(21cqw * .3); } /* choosing face-ups: dips down toward the row */
+#myHand .card.dragging { transition: none; }
+
+/* ------------------------------------------------- Who-goes-first cards */
+#reveal { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+/* "ready" card pushed out in front of a player while choosing face-ups */
+#reveal .card { --cw: 15cqw;
+  transform: translate(-50%, -50%) rotate(var(--rot)) translateY(calc(var(--depth, 0) * -4cqw)); }
+/* the shouted lowest rank: solid, sticker-outlined, hard shadow */
+/* lowest cards tossed into the middle (JS sets left/top + a small turn); centred with margins so
+   the toss's spin turns around the card's own middle. Lying on the table: pile-style shadow. */
+#reveal .card.toss { --cw: 21cqw; --shd: 1.5px; transform-origin: 50% 50%;
+  margin: calc(var(--cw) * -722 / 944) 0 0 calc(var(--cw) / -2); }
+html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
+#reveal .card.toss.lead { box-shadow: 0 0 0 4px var(--glow), var(--sh) 0 rgba(0,0,0,.35); }
+/* the shouted lowest rank: solid, hard shadow; the lowest call(s) get a white outline */
+.rankPop { position: absolute; height: 14cqw; transform: translate(-50%, -50%);
+  --edge: drop-shadow(2px 0 0 var(--glow)) drop-shadow(-2px 0 0 var(--glow)) drop-shadow(0 2px 0 var(--glow)) drop-shadow(0 -2px 0 var(--glow));
+  filter: drop-shadow(-3px 5px 0 rgba(0,0,0,.45));
+  transition: scale .2s cubic-bezier(.3,1.4,.5,1), filter .2s ease; }
+.rankPop.lead { filter: var(--edge) drop-shadow(-3px 5px 0 rgba(0,0,0,.45)); }
+.rankPop.old { scale: 0; }
+.rankPop.out { scale: .75; filter: brightness(.55) drop-shadow(-2px 3px 0 rgba(0,0,0,.45)); }
+.rankPop.starter { scale: 1.4; filter: var(--edge) drop-shadow(-4px 6px 0 rgba(0,0,0,.45)); }
+
+/* --------------------------------------------------------------- Buttons */
+.iconBtn {
+  font: inherit; font-weight: 800; cursor: pointer;
+  border-radius: 50%; border: 2px solid #000; background: var(--ink); color: #1d2b2b;
+  width: 14cqw; height: 14cqw; font-size: 7cqw; line-height: 1;
+  box-shadow: 0 3px 10px rgba(0,0,0,.4);
+}
+.iconBtn:disabled { opacity: .3; cursor: default; }
+.textBtn {
+  font: inherit; font-family: var(--vegas); font-weight: 400; cursor: pointer; font-size: 6.5cqw;
+  padding: .35em 1em; border-radius: 999px; border: 2px solid #000;
+  background: var(--ink); color: #1d2b2b; box-shadow: -2px 3px 0 rgba(0,0,0,.35);
+}
+.textBtn:active { translate: 0 2px; box-shadow: -1px 1px 0 rgba(0,0,0,.35); }
+#btnReady { position: absolute; left: 50cqw; top: 62cqh; transform: translate(-50%, -50%); z-index: 80; white-space: nowrap;
+  /* room-matched: dark glass, the room's glow colour for rim + text (same as the playable outline) */
+  background: rgba(0,0,0,.55); color: var(--glow); border: 2.5px solid var(--glow);
+  /* big round button in the middle of the table (over the empty pile spot) */
+  top: 50cqh; width: 34cqw; height: 34cqw; padding: 0; border-radius: 50%; font-size: 8cqw; }
+#btnReady:disabled { opacity: .35; cursor: default; }
+#btnReady:active { translate: 0 2px; }
+
+/* ------------------------------------------------------------- Win screen */
+#winScreen { position: absolute; inset: 0; background: rgba(10,1,2,.65); display: grid; place-items: center; z-index: 150; }
+#winScreen[hidden] { display: none; }
+#winScreen .box { text-align: center; }
+#winScreen h1 { font-family: var(--vegas); font-weight: 400; color: var(--gold); font-size: 18cqw; line-height: 1.05; margin: 0 4cqw .45em; }
+/* Win: the winner's name drops in from the top (no wobble), holds, shrinks to its size.
+   .early = while the losers' tantrum plays: table not darkened yet, no Rematch? button.
+   Then the table darkens and Rematch? pops in. */
+@keyframes winDim { from { background: rgba(10,1,2,0); } }
+@keyframes winDrop {
+  0%   { transform: translateY(-75cqh) scale(1.25); animation-timing-function: cubic-bezier(.2,.7,.3,1); }
+  35%  { transform: translateY(0) scale(1.25); }
+  65%  { transform: translateY(0) scale(1.25); animation-timing-function: cubic-bezier(.4,0,.2,1); }
+  100% { transform: none; }
+}
+@keyframes winBtn { from { opacity: 0; scale: .6; } }
+#winScreen:not([hidden]) { animation: winDim .6s ease-out both; }
+#winScreen:not([hidden]) h1 { animation: winDrop 1.2s both; }
+#winScreen:not([hidden]) .textBtn { animation: winBtn .3s .4s cubic-bezier(.3,1.4,.5,1) both; }
+#winScreen.early { animation: none; background: transparent; pointer-events: none; }
+#winScreen.early .textBtn { animation: none; visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) { .card, .rail { transition: none; } .card.slippable { animation: none; } .istack { transition: none; } }
+
+</style>
+
+  <main id="table">
+    <div id="felt"><div id="feltLight"></div></div><!-- table + its light zoom with the cards; the grain texture stays fine -->
+    <canvas id="etch"></canvas><!-- carvings in the wood (ui.js: Table carving) -->
+    <div id="stringLight"></div><!-- the moving string-light glow, on the table under the cards; kept OUT of #felt's blended grain group (moving parts in there flashed) -->
+    <div id="world"><!-- everything on the table; zooms as one at the start -->
+      <div id="lines"></div><!-- casino table only: white lines printed on the felt where the cards go -->
+      <div id="intro"></div><!-- opening: deck plops in, everyone holds, cut, shuffle -->
+      <div id="seats"></div>
+      <div id="deck" title="Deck"></div>
+      <div id="pile" title="Pile"></div>
+      <div id="fx"></div>
+      <div id="tantrum"></div>
+      <div id="myHand"></div>
+    </div>
+    <div id="reveal"></div>
+    <div id="roomShade"></div><!-- teal from below + dark corners, over the cards too -->
+    <div id="roomLight"></div><!-- the room's main light, over the cards too; flickers with the fixture -->
+    <button id="themeBtn" title="Table style" aria-label="Change table style"></button>
+    <button id="softBtn" title="Light softness" aria-label="Light softness sliders">◐</button>
+    <div id="softPanel" hidden>
+      <label><span>String lights</span><input id="softBulb" type="range" min="0" max="13" step="0.5"><output id="softBulbVal"></output></label>
+      <label><span>Table lights</span><input id="softTable" type="range" min="0" max="5.5" step="0.25"><output id="softTableVal"></output></label>
+      <label><span>Wobble speed</span><input id="softWob" type="range" min="0.1" max="2" step="0.1"><output id="softWobVal"></output></label>
+      <label><span>Light reach</span><input id="softReach" type="range" min="0.5" max="2" step="0.1"><output id="softReachVal"></output></label>
+      <label><span>Light spacing</span><input id="softSpread" type="range" min="0.5" max="2.5" step="0.1"><output id="softSpreadVal"></output></label>
+      <label><span>Light on cards</span><input id="softCards" type="range" min="0" max="3" step="0.1"><output id="softCardsVal"></output></label>
+      <label><span>Draw smoothing</span><input id="softDraw" type="range" min="0" max="1" step="0.1"><output id="softDrawVal"></output></label>
+      <button id="softReset">Reset</button>
+      <button id="softSave">Save as default</button>
+      <button id="softRound">Blobs: Oval</button>
+      <button id="softOutline">Card outline: On</button>
+    </div>
+    <button id="netBtn" title="Play with friends" aria-label="Play with friends online">👥</button>
+    <div id="netPanel" hidden>
+      <label><span>Your name</span><input id="netName" maxlength="12" autocomplete="off"></label>
+      <div id="netStart1">
+        <button id="netHostBtn">Host a game</button>
+        <span class="or">or</span>
+        <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+        <button id="netJoinBtn">Join</button>
+      </div>
+      <div id="netStatus"></div>
+      <ol id="netList"></ol>
+      <button id="netGoBtn" hidden>Start game</button>
+      <button id="netLeaveBtn" hidden>Leave</button>
+    </div>
+    <button id="btnReady" class="textBtn" title="Start" hidden>Ready?</button>
+    <div id="winScreen" hidden>
+      <div class="box">
+        <h1 id="winText"></h1>
+        <button id="btnRestart" class="textBtn">Rematch?</button>
+      </div>
+    </div>
+  </main>
+
+<script>
+// Champaign rules engine.
+// Pure game logic: no drawing, no timers. The page (ui.js) and, later, the
+// multiplayer server both use this same file, so the rules live in one place.
+//
+// How it works:
+//   const s = Engine.newGame([{name:'You'}, {name:'P2', isBot:true}, ...]);
+//   Engine.apply(s, playerIndex, {type:'play', cardId:'c12'});  // -> {ok, error}
+//   Engine.viewFor(s, playerIndex)  // what that player is allowed to see
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- Settings
+  const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const SUITS = ['C', 'D', 'H', 'S'];
+  // Same values as the Godot version. 2 / JK / 10 are high so they sort last
+  // (players and bots keep them for when they need them).
+  const VALUE = { '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, 'J': 11, 'Q': 12,
+                  'K': 13, 'A': 14, '2': 100, 'JK': 200, '10': 300 };
+  const TABLE_CARDS = 3;   // face-down cards, and face-up cards, per player
+  const START_HAND = 6;    // dealt to hand; 3 of these get placed face-up
+  const HAND_MIN = 3;      // draw back up to this while the deck lasts
+  const BURN_RUN = 4;      // this many of the same rank in a row burns the pile
+  const MIN_PLAYERS = 2, MAX_PLAYERS = 6; // 54 cards / 9 per player = 6 max
+
+  const isReset = (r) => r === '2' || r === 'JK'; // resets pile, play again
+  const isBurn = (r) => r === '10';               // burns pile, play again
+  const isSpecial = (r) => isReset(r) || isBurn(r);
+
+  // ---------------------------------------------------------------- Helpers
+  function shuffle(a, rng) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function buildDeck(rng) {
+    const d = [];
+    for (const suit of SUITS) for (const rank of RANKS) d.push({ rank, suit });
+    d.push({ rank: 'JK', suit: 'JK' }, { rank: 'JK', suit: 'JK' });
+    shuffle(d, rng);
+    // IDs are given AFTER shuffling so an id never gives away what the card is.
+    d.forEach((c, i) => { c.id = 'c' + i; });
+    return d;
+  }
+
+  function sortCards(cards) {
+    cards.sort((a, b) => VALUE[a.rank] - VALUE[b.rank] || a.suit.localeCompare(b.suit));
+  }
+
+  function emit(s, ev) {
+    ev.seq = ++s.eventSeq;
+    s.events.push(ev);
+    if (s.events.length > 40) s.events.shift();
+  }
+
+  function takeById(arr, id) {
+    const i = arr.findIndex((c) => c.id === id);
+    return i < 0 ? null : arr.splice(i, 1)[0];
+  }
+
+  function cardCount(p) { return p.hand.length + p.faceUp.length + p.hidden.length; }
+
+  // Which cards a player plays from right now: hand first, then face-up, then face-down.
+  // While the deck has cards you stay on your hand (draw if it's empty).
+  function zoneOf(p, s) {
+    if (p.hand.length || (s && s.deck.length)) return 'hand';
+    if (p.faceUp.length) return 'faceUp';
+    if (p.hidden.length) return 'hidden';
+    return null;
+  }
+
+  // ---------------------------------------------------------------- New game
+  function newGame(playerDefs, rng) {
+    rng = rng || Math.random;
+    if (playerDefs.length < MIN_PLAYERS || playerDefs.length > MAX_PLAYERS) {
+      throw new Error('Champaign needs ' + MIN_PLAYERS + '-' + MAX_PLAYERS + ' players');
+    }
+    const deck = buildDeck(rng);
+    const players = playerDefs.map((d, i) => ({
+      name: d.name || 'P' + (i + 1), isBot: !!d.isBot,
+      hidden: [], faceUp: [], hand: [], ready: false,
+    }));
+    for (let i = 0; i < TABLE_CARDS; i++) for (const p of players) p.hidden.push(deck.pop());
+    for (let i = 0; i < START_HAND; i++) for (const p of players) p.hand.push(deck.pop());
+    players.forEach((p) => sortCards(p.hand));
+
+    const s = {
+      phase: 'setup',        // setup -> play -> over
+      players, deck,
+      pile: [],
+      burnedCount: 0,
+      lastBurn: [],          // cards from the most recent burn (so the page can animate them)
+      turn: 0,
+      lastValue: 1,          // value to beat (1 = anything goes)
+      lockedRank: null,      // after playing, you may only add more of this rank
+      hasActed: false,
+      mustPlayAgain: false,  // after a 2, joker or burn
+      mustPickUp: false,     // a flipped face-down card lost: it sits on the pile, then you take it all
+      slip: null,            // {p, rank}: who may still slip in matching cards
+      winner: null,
+      events: [], eventSeq: 0,
+    };
+    // the same random source for the rest of the game (tie-breaks), so online phones that share a
+    // seed stay identical. Not enumerable: it's a function, not game data.
+    Object.defineProperty(s, 'rng', { value: rng });
+    players.forEach((p, i) => { if (p.isBot) botSetup(s, i); });
+    startIfReady(s);
+    return s;
+  }
+
+  function startIfReady(s) {
+    if (s.phase !== 'setup' || !s.players.every((x) => x.ready)) return;
+    s.phase = 'play';
+    const reveal = pickStarter(s);
+    s.turn = reveal.starter;
+    emit(s, Object.assign({ t: 'reveal' }, reveal));
+    emit(s, { t: 'start' });
+    emit(s, { t: 'turn', p: s.turn });
+  }
+
+  // Who goes first: everyone shows the lowest card left in their hand.
+  // Lowest goes first. A tie goes to another round between just those
+  // players, with their next-lowest card, and so on.
+  // LOOSE END: if every card shown ties all the way down, the starter is
+  // picked at random (`random: true`). Could become a coin-flip moment.
+  function pickStarter(s) {
+    const hands = s.players.map((p) => { const h = p.hand.slice(); sortCards(h); return h; });
+    let tied = s.players.map((_, i) => i);
+    const rounds = [];
+    for (let k = 0; tied.length > 1; k++) {
+      const inRound = tied.filter((p) => hands[p][k]);
+      if (!inRound.length) break;
+      const cards = {};
+      inRound.forEach((p) => { cards[p] = hands[p][k]; });
+      rounds.push({ players: inRound, cards });
+      const low = Math.min(...inRound.map((p) => VALUE[cards[p].rank]));
+      tied = inRound.filter((p) => VALUE[cards[p].rank] === low);
+    }
+    const random = tied.length > 1;
+    const starter = random ? tied[Math.floor((s.rng || Math.random)() * tied.length)] : tied[0];
+    return { rounds, starter, random };
+  }
+
+  // ---------------------------------------------------------------- Rules
+  function canPlayCard(s, card) {
+    if (s.lockedRank) return card.rank === s.lockedRank;
+    if (isSpecial(card.rank)) return true;
+    return VALUE[card.rank] >= s.lastValue;
+  }
+
+  // Can this player flip a face-down card right now?
+  // Only as your first play, or when you must play again. (No blind
+  // "adding more of the same rank" after you've already played.)
+  function canFlipHidden(s) { return !s.hasActed || s.mustPlayAgain; }
+
+  function canEndTurn(s, p) {
+    return s.phase === 'play' && s.turn === p && s.hasActed && !s.mustPlayAgain && !s.mustPickUp;
+  }
+
+  // Draw from the deck any time on your turn, while you hold fewer than 3.
+  // A drawn card of the rank you just played can still be played.
+  function canDraw(s, p) {
+    return s.phase === 'play' && s.turn === p && s.deck.length > 0 && !s.mustPickUp &&
+      s.players[p].hand.length < HAND_MIN;
+  }
+
+  // Only when you have to: nothing playable and no draw left to try.
+  function canPickUp(s, p) {
+    if (s.mustPickUp) return s.phase === 'play' && s.turn === p;
+    return s.phase === 'play' && s.turn === p && !s.hasActed && s.pile.length > 0 &&
+      playable(s, p).ids.length === 0 && !canDraw(s, p);
+  }
+
+  // Momentum: after your turn ends on a normal card, you can still slip in
+  // more of that rank until the next player makes their first move.
+  function slippable(s, p) {
+    const pl = s.players[p];
+    if (s.phase !== 'play' || !s.slip || s.slip.p !== p || s.turn === p) return { zone: null, ids: [] };
+    const zone = zoneOf(pl, s);
+    if (zone !== 'hand' && zone !== 'faceUp') return { zone, ids: [] };
+    return { zone, ids: pl[zone].filter((c) => c.rank === s.slip.rank).map((c) => c.id) };
+  }
+
+  // The card ids this player may click right now, and which zone they're in.
+  function playable(s, p) {
+    const pl = s.players[p];
+    if (s.phase !== 'play' || s.turn !== p || s.mustPickUp) return { zone: zoneOf(pl, s), ids: [] };
+    const zone = zoneOf(pl, s);
+    if (zone === 'hidden') return { zone, ids: canFlipHidden(s) ? pl.hidden.map((c) => c.id) : [] };
+    if (!zone) return { zone, ids: [] };
+    return { zone, ids: pl[zone].filter((c) => canPlayCard(s, c)).map((c) => c.id) };
+  }
+
+  function burn(s, p) {
+    s.lastBurn = s.pile.slice();
+    s.burnedCount += s.pile.length;
+    s.pile = [];
+    s.lastValue = 1;
+    s.lockedRank = null;
+    s.mustPlayAgain = true;
+    emit(s, { t: 'burn', p, n: s.lastBurn.length });
+  }
+
+  function refill(s, p) {
+    const pl = s.players[p];
+    let n = 0;
+    while (pl.hand.length < HAND_MIN && s.deck.length) { pl.hand.push(s.deck.pop()); n++; }
+    if (n) { sortCards(pl.hand); emit(s, { t: 'draw', p, n }); }
+  }
+
+  function topRun(s) {
+    const top = s.pile[s.pile.length - 1];
+    if (!top || isSpecial(top.rank)) return 0;
+    let n = 0;
+    for (let i = s.pile.length - 1; i >= 0 && s.pile[i].rank === top.rank; i--) n++;
+    return n;
+  }
+
+  // Card(s) of one rank have been put on the pile: work out what happens.
+  function afterPlay(s, p, cards, from) {
+    const card = cards[0];
+    s.hasActed = true;
+    s.slip = null; // the next player has moved: slip-in window closed
+    emit(s, { t: 'play', p, cards, from });
+    if (isReset(card.rank)) {
+      s.lastValue = 1; s.lockedRank = null; s.mustPlayAgain = true;
+      emit(s, { t: 'reset', p });
+    } else if (isBurn(card.rank)) {
+      burn(s, p);
+    } else {
+      s.lastValue = VALUE[card.rank];
+      s.lockedRank = card.rank;
+      s.mustPlayAgain = false;
+      if (topRun(s) >= BURN_RUN) burn(s, p);
+    }
+    if (cardCount(s.players[p]) === 0) {
+      s.phase = 'over';
+      s.winner = p;
+      emit(s, { t: 'win', p });
+      return;
+    }
+    // Top back up to 3 right away, then a normal card passes the turn.
+    // (2 / Joker / burn = you go again.) Matching cards you just drew can
+    // still be slipped in until the next player moves.
+    refill(s, p);
+    if (!s.mustPlayAgain) nextTurn(s);
+  }
+
+  function nextTurn(s) {
+    refill(s, s.turn); // top up to 3 at the end of your turn, if you didn't draw yourself
+    const top = s.pile[s.pile.length - 1];
+    s.slip = s.hasActed && s.lockedRank && top && top.rank === s.lockedRank
+      ? { p: s.turn, rank: s.lockedRank } : null;
+    s.turn = (s.turn + 1) % s.players.length;
+    s.hasActed = false;
+    s.lockedRank = null;
+    s.mustPlayAgain = false;
+    emit(s, { t: 'turn', p: s.turn });
+  }
+
+  function pickUpPile(s, p, extra) {
+    const pl = s.players[p];
+    const cards = s.pile.splice(0);
+    if (extra) cards.push(extra);
+    pl.hand.push(...cards);
+    sortCards(pl.hand);
+    s.lastValue = 1;
+    s.lockedRank = null;
+    s.mustPickUp = false;
+    emit(s, { t: 'pickup', p, n: cards.length });
+    nextTurn(s);
+  }
+
+  // ---------------------------------------------------------------- Actions
+  // Every change to the game goes through here. Returns {ok:true} or {ok:false, error}.
+  function apply(s, p, a) {
+    const pl = s.players[p];
+    if (!pl) return fail('No such player');
+    if (s.phase === 'over') return fail('Game is over');
+
+    if (s.phase === 'setup') {
+      if (pl.ready) return fail('Already ready');
+      if (a.type === 'toFaceUp') {
+        if (pl.faceUp.length >= TABLE_CARDS) return fail('Already have ' + TABLE_CARDS + ' face-up');
+        const c = takeById(pl.hand, a.cardId);
+        if (!c) return fail('Card not in hand');
+        pl.faceUp.push(c);
+        return ok();
+      }
+      if (a.type === 'toHand') {
+        const c = takeById(pl.faceUp, a.cardId);
+        if (!c) return fail('Card not face-up');
+        pl.hand.push(c); sortCards(pl.hand);
+        return ok();
+      }
+      if (a.type === 'ready') {
+        if (pl.faceUp.length !== TABLE_CARDS) return fail('Pick ' + TABLE_CARDS + ' face-up cards first');
+        pl.ready = true;
+        startIfReady(s);
+        return ok();
+      }
+      return fail('Not allowed during setup');
+    }
+
+    // phase === 'play'
+    const ids = a.cardIds || (a.cardId ? [a.cardId] : []);
+
+    if (a.type === 'slip') {
+      const sl = slippable(s, p);
+      if (!sl.ids.length) return fail('Too late to slip in');
+      if (!ids.length || !ids.every((id) => sl.ids.includes(id))) return fail('Only ' + s.slip.rank + 's can slip in');
+      const cards = ids.map((id) => takeById(pl[sl.zone], id));
+      s.pile.push(...cards);
+      emit(s, { t: 'play', p, cards, from: sl.zone, slip: true });
+      if (topRun(s) >= BURN_RUN) {
+        // Slipping in the 4th of a kind burns it, and the turn comes back to you.
+        burn(s, p);
+        s.slip = null;
+        s.turn = p; s.hasActed = true; s.lockedRank = null; s.mustPlayAgain = true;
+        emit(s, { t: 'turn', p });
+      }
+      if (cardCount(pl) === 0) { s.phase = 'over'; s.winner = p; emit(s, { t: 'win', p }); return ok(); }
+      refill(s, p); // top up again: a fresh match can be slipped in too
+      return ok();
+    }
+
+    if (s.turn !== p) return fail('Not your turn');
+
+    if (a.type === 'play') {
+      const zone = zoneOf(pl, s);
+      if (zone === 'hidden') return apply(s, p, { type: 'flip', cardId: ids[0] });
+      if (!zone) return fail('No cards');
+      if (!ids.length || new Set(ids).size !== ids.length) return fail('Pick a card');
+      const cards = ids.map((id) => pl[zone].find((x) => x.id === id));
+      if (cards.some((c) => !c)) return fail(zone === 'faceUp' ? 'Play your face-up cards now' : 'Card not in hand');
+      if (cards.some((c) => c.rank !== cards[0].rank)) return fail('Cards must all match');
+      if (!canPlayCard(s, cards[0])) return fail("Can't play that card");
+      cards.forEach((c) => takeById(pl[zone], c.id));
+      s.pile.push(...cards);
+      afterPlay(s, p, cards, zone);
+      return ok();
+    }
+
+    if (a.type === 'flip') {
+      if (zoneOf(pl, s) !== 'hidden') return fail('Not on face-down cards yet');
+      if (!canFlipHidden(s)) return fail('End your turn');
+      const c = takeById(pl.hidden, a.cardId);
+      if (!c) return fail('Card not face-down');
+      if (canPlayCard(s, c)) {
+        s.pile.push(c);
+        afterPlay(s, p, [c], 'hidden');
+      } else {
+        // It goes on the pile first (nobody knows yet that it loses), and
+        // then the only move left is picking the whole pile up.
+        s.pile.push(c);
+        s.slip = null;
+        s.hasActed = true;
+        s.mustPickUp = true;
+        emit(s, { t: 'flipFail', p, card: c, cards: [c], from: 'hidden' });
+      }
+      return ok();
+    }
+
+    if (a.type === 'draw') {
+      if (!canDraw(s, p)) return fail(s.deck.length ? 'You already have ' + HAND_MIN : 'Deck is empty');
+      pl.hand.push(s.deck.pop());
+      sortCards(pl.hand);
+      emit(s, { t: 'draw', p, n: 1 });
+      return ok();
+    }
+
+    if (a.type === 'pickUp') {
+      if (!canPickUp(s, p)) {
+        return fail(s.hasActed ? 'Already played this turn' : !s.pile.length ? 'Pile is empty'
+          : canDraw(s, p) ? 'Draw first' : 'You can still play — no pick-up');
+      }
+      pickUpPile(s, p);
+      return ok();
+    }
+
+    if (a.type === 'endTurn') {
+      if (!canEndTurn(s, p)) return fail(s.hasActed ? 'Play again first' : 'Play a card or pick up');
+      nextTurn(s);
+      return ok();
+    }
+
+    return fail('Unknown action');
+  }
+  function ok() { return { ok: true }; }
+  function fail(error) { return { ok: false, error }; }
+
+  // ---------------------------------------------------------------- Bots
+  // Bots put their 3 highest cards face-up (same as the Godot version).
+  function botSetup(s, p) {
+    const pl = s.players[p];
+    sortCards(pl.hand);
+    for (let i = 0; i < TABLE_CARDS; i++) pl.faceUp.push(pl.hand.pop());
+    pl.ready = true;
+  }
+
+  // One action at a time, so the page can show each move.
+  // Plays its lowest playable card; specials sort last so they're saved.
+  function botAction(s, p) {
+    if (s.phase !== 'play' || s.turn !== p) return null;
+    if (s.mustPickUp) return { type: 'pickUp' };
+    if (canDraw(s, p)) return { type: 'draw' }; // bots always keep 3 in hand
+    const { zone, ids } = playable(s, p);
+    if (zone === 'hidden') {
+      if (ids.length) return { type: 'flip', cardId: ids[Math.floor(Math.random() * ids.length)] };
+      return { type: 'endTurn' };
+    }
+    if (ids.length) {
+      const cards = s.players[p][zone].filter((c) => ids.includes(c.id));
+      sortCards(cards);
+      // Normal cards: play every copy at once. Specials: one at a time (save them).
+      const rank = cards[0].rank;
+      const pick = isSpecial(rank) ? [cards[0]] : cards.filter((c) => c.rank === rank);
+      return { type: 'play', cardIds: pick.map((c) => c.id) };
+    }
+    if (canEndTurn(s, p)) return { type: 'endTurn' };
+    return { type: 'pickUp' };
+  }
+
+  // ---------------------------------------------------------------- Views
+  // What player `me` is allowed to see. Other players' hands and every
+  // face-down card are hidden. The multiplayer server will send only this.
+  function viewFor(s, me) {
+    return {
+      me, phase: s.phase, turn: s.turn, winner: s.winner,
+      lastValue: s.lastValue, lockedRank: s.lockedRank,
+      hasActed: s.hasActed, mustPlayAgain: s.mustPlayAgain, mustPickUp: !!s.mustPickUp,
+      deckCount: s.deck.length, burnedCount: s.burnedCount,
+      pile: s.pile.slice(), lastBurn: s.lastBurn.slice(),
+      events: s.events.slice(),
+      players: s.players.map((pl, i) => ({
+        name: pl.name, isBot: pl.isBot, ready: pl.ready,
+        faceUp: pl.faceUp.slice(),
+        hidden: pl.hidden.map((c) => ({ id: c.id })),
+        handCount: pl.hand.length,
+        hand: i === me || s.phase === 'over' ? pl.hand.slice() : null, // all hands show once someone wins
+      })),
+      playable: playable(s, me),
+      canEndTurn: canEndTurn(s, me),
+      canPickUp: canPickUp(s, me),
+      canDraw: canDraw(s, me),
+      slip: slippable(s, me),
+      slipRank: s.slip ? s.slip.rank : null,
+    };
+  }
+
+  const Engine = { newGame, apply, botAction, viewFor, playable, canPlayCard,
+                   canEndTurn, canPickUp, canDraw, VALUE, MIN_PLAYERS, MAX_PLAYERS, TABLE_CARDS, START_HAND };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
+  else root.Engine = Engine;
+})(this);
+
+// Champaign online play: the link to the Firebase Realtime Database.
+// Talks to it over plain web requests (no Firebase library needed). Everything
+// network-related lives in this file, so it can be swapped for another service
+// later without touching the game or the drawing code.
+//
+// How a game works (ui.js "Online play"):
+//   games/CODE/meta            who's playing, the shuffle seed, which round (written by the host)
+//   games/CODE/joins/<id>      people asking to join (written by guests)
+//   games/CODE/r<N>/log/<i>    every move of round N, numbered, in order (written ONLY by the host)
+//   games/CODE/r<N>/inbox/<id> moves guests want to make (the host checks them, then logs them)
+// Every phone builds the same shuffled deck from the seed and replays the log,
+// so all tables match without ever sending the whole table around.
+(function (root) {
+  'use strict';
+
+  const DB = 'https://core4champagne-default-rtdb.firebaseio.com';
+  const url = (path) => DB + '/' + path + '.json';
+
+  async function send(method, path, value) {
+    const r = await fetch(url(path), { method, body: value === undefined ? undefined : JSON.stringify(value) });
+    if (!r.ok) throw new Error('Network error ' + r.status);
+    return r.json();
+  }
+  const get = (path) => send('GET', path);
+  const put = (path, value) => send('PUT', path, value);
+  const post = (path, value) => send('POST', path, value); // -> {name: newKey}
+  const del = (path) => send('DELETE', path);
+
+  // Live updates for one path. onChange(path, data): path '/' = the whole thing,
+  // '/key' = one child changed (data null = deleted). Reconnects by itself; after a
+  // reconnect the whole thing arrives again at '/'. Returns a stop function.
+  function listen(path, onChange, onState) {
+    const es = new EventSource(url(path));
+    const handle = (e) => { try { const d = JSON.parse(e.data); if (d) onChange(d.path, d.data, e.type === 'patch'); } catch (err) { /* ignore */ } };
+    es.addEventListener('put', handle);
+    es.addEventListener('patch', handle);
+    if (onState) {
+      es.onopen = () => onState(true);
+      es.onerror = () => onState(false);
+    }
+    return () => es.close();
+  }
+
+  // Same seed -> same numbers on every phone (mulberry32), so everyone deals the same deck.
+  function seededRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 4 letters, no I or O (they look like 1 and 0)
+  function newCode() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let s = '';
+    for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];
+    return s;
+  }
+
+  // This phone's id: random, kept in this browser, so a reload can find its seat again.
+  let myId = null;
+  try { myId = localStorage.getItem('champaign.netId'); } catch (e) { /* ignore */ }
+  if (!myId) {
+    myId = Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem('champaign.netId', myId); } catch (e) { /* ignore */ }
+  }
+
+  // testing two players in one browser: page.html?netid=anything gives that tab its own id
+  try { const q = new URLSearchParams(location.search).get('netid'); if (q) myId = q.slice(0, 16); } catch (e) { /* ignore */ }
+
+  root.Net = { get, put, post, del, listen, seededRng, newCode, myId, SERVER_TIME: { '.sv': 'timestamp' } };
+})(this);
+
+// Champaign page: draws the game and sends taps/swipes to the engine.
+// Everything is drawn from Engine.viewFor(state, ME), i.e. only what this
+// player is allowed to see — so swapping local bots for online friends later
+// only changes where the view comes from, not this drawing code.
+(function () {
+  'use strict';
+
+  let ME = 0; // my seat: 0 when playing alone; online, whichever seat the host gave me
+  const PLAYERS = [
+    { name: 'You' },
+    { name: 'P2', isBot: true },
+    { name: 'P3', isBot: true },
+    { name: 'P4', isBot: true },
+  ];
+  // Where each player sits, going clockwise from you (bottom).
+  const SEATS = {
+    2: ['bottom', 'top'],
+    3: ['bottom', 'left', 'right'],
+    4: ['bottom', 'left', 'top', 'right'],
+    5: ['bottom', 'leftLow', 'leftUp', 'rightUp', 'rightLow'],
+    6: ['bottom', 'leftLow', 'leftUp', 'top', 'rightUp', 'rightLow'],
+  };
+  // x in % of table width, y in % of table height, rotation of that edge.
+  // fx/fy = "in front of" that player: where their start card is pushed out.
+  const SEAT_POS = {
+    bottom:   { x: 50,  y: 100, rot: 0,   fx: 50, fy: 63 },
+    top:      { x: 50,  y: 0,   rot: 180, fx: 50, fy: 31 },
+    left:     { x: 0,   y: 50,  rot: 90,  fx: 22, fy: 50 },
+    right:    { x: 100, y: 50,  rot: -90, fx: 78, fy: 50 },
+    leftUp:   { x: 0,   y: 28,  rot: 90,  fx: 22, fy: 28 },
+    leftLow:  { x: 0,   y: 72,  rot: 90,  fx: 22, fy: 72 },
+    rightUp:  { x: 100, y: 28,  rot: -90, fx: 78, fy: 28 },
+    rightLow: { x: 100, y: 72,  rot: -90, fx: 78, fy: 72 },
+  };
+  function seatOf(p, n) { return SEAT_POS[(SEATS[n] || SEATS[4])[(p - ME + n) % n]]; }
+
+  // ---- Feel knobs ----
+  const DEFAULTS = {
+    MOVE_MS: 380,       // how long a card takes to fly somewhere
+    DEAL_STAGGER: 80,   // ms between cards in the opening deal (one per player per cycle)
+    BOT_DELAY: 380,     // ms between a bot's moves within its turn
+    TURN_GAP: 1100,     // ms before the next player's first move (= the slip-in window)
+    DRAW_PAUSE: 220,    // ms between a card landing on the pile and the draw from the deck
+    REVEAL_HOLD: 900,   // ms each round of start cards stays face-up
+  };
+  let T = Object.assign({}, DEFAULTS);
+  try { localStorage.removeItem('champaign.tweaks'); } catch (e) { /* ignore */ } // old slider values: sliders are gone
+  const EASE = 'cubic-bezier(.2,.75,.3,1)';
+  // Cards leaving the deck: 0 = the old snappy start (EASE), 1 = a soft ease-in-out start, a touch
+  // longer. Set by the "Draw smoothing" slider (soft.draw); var so it exists before the panel code runs.
+  var drawSmooth = 0.5;
+  const drawEase = () => ({ e: 'cubic-bezier(' + (0.2 + 0.3 * drawSmooth) + ',' + (0.75 - 0.7 * drawSmooth) + ',.3,1)',
+                            ms: T.MOVE_MS * (1 + 0.15 * drawSmooth) });
+
+  // ---- Touch knobs ----
+  const TAP_SLOP = 8;      // px a finger can wobble and still count as a tap
+  const FLING_START = 28;  // px upward before a held card lifts out of the hand
+  const SWIPE_MIN = 40;    // px it must travel to count as a swipe
+  const SWIPE_AIM = 0.5;   // how directly at the pile (1 = dead on, 0.5 ≈ within 60°)
+
+  const $ = (id) => document.getElementById(id);
+  const SUIT_SYMBOL = { C: '♣', D: '♦', H: '♥', S: '♠', JK: '' };
+
+  let S = null;          // full game state (lives here while playing locally)
+  let botTimer = null;
+  let seenSeq = 0;       // last event already shown
+  let selected = [];     // ids of my floated cards
+  let lastTurnSeq = 0;   // which turn the bot timer last saw (for the turn gap)
+  let lastView = null;   // the view last drawn
+  let gesture = null;    // a finger currently down on a card
+  let renderPending = false;
+  let lastGestureEnd = 0;
+  let revealBusy = false; // the who-goes-first reveal is playing: hold all input and bots
+  let slam = null;        // {speed, at}: my last fling, so its landing can hit harder
+  let winReady = false;   // win screen waits for the tantrum to play out
+  const FLIP_HOLD = 1100;   // ms a losing face-down flip sits on the pile before the pickup
+  const TANTRUM_WAIT = 900; // ms after the winning card lands before anyone reacts
+  // Tantrum shove (players with no hand left knock their table cards): tune in mockups/tantrum.html
+  const SHOVE = { dist: 12, side: 1, turn: 10, ms: 260, stagger: 10 }; // cqw, cqw, deg, ms, ms
+  const WIN_TEXT_MS = 1300; // the winner's name drops and settles before the tantrum (matches CSS winDrop 1.2s)
+
+  // ---------------------------------------------------------------- Cards
+  function cardEl(card, cls) {
+    const el = document.createElement('div');
+    el.className = 'card' + (cls ? ' ' + cls : '');
+    if (card && card.id) el.dataset.id = card.id; // lets the card be tracked as it moves
+    if (!card || !card.rank) { el.classList.add('back'); return el; }
+    const color = card.suit === 'D' || card.suit === 'H' ? 'red' : 'black';
+    const rank = 'sprites/rank_' + card.rank + '_' + color + '.png';
+    const small = 'sprites/suit_' + card.suit + '_small.png';
+    const big = 'sprites/suit_' + card.suit + '_large.png';
+    el.innerHTML =
+      '<img class="r" src="' + rank + '" alt=""><img class="s" src="' + small + '" alt="">' +
+      '<img class="m" src="' + big + '" alt="">' +
+      '<img class="s2" src="' + small + '" alt=""><img class="r2" src="' + rank + '" alt="">';
+    el.title = card.rank === 'JK' ? 'Joker' : card.rank + SUIT_SYMBOL[card.suit];
+    return el;
+  }
+
+  // Each card lands on the pile at a random angle, always turned well away
+  // from the card under it, so you can still see the last card played.
+  // Remembered per card so redraws don't jiggle.
+  const pileLook = new Map();
+  const PILE_TURN_MIN = 35, PILE_TURN_MAX = 80; // degrees between one card and the next
+  // A tossed card lands close to the angle it was thrown at (a little spin,
+  // not a big twirl), nudged further if it would hide the card under it.
+  function assignPileLooks(pile, fresh) {
+    let prev = null;
+    for (const c of pile) {
+      if (!pileLook.has(c.id)) {
+        const ev = fresh && fresh.find((e) => e.t === 'play' && e.cards.some((x) => x.id === c.id));
+        const thrownAt = ev && ev.p !== ME ? seatOf(ev.p, S.players.length).rot : 0;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        let rot = thrownAt + side * (12 + Math.random() * 40);
+        if (prev && Math.abs(turnBetween(rot, prev.rot)) < PILE_TURN_MIN) {
+          rot = prev.rot + side * (PILE_TURN_MIN + Math.random() * (PILE_TURN_MAX - PILE_TURN_MIN) * 0.5);
+        }
+        pileLook.set(c.id, { rot, dx: Math.random() * 24 - 12, dy: Math.random() * 24 - 12 });
+      }
+      prev = pileLook.get(c.id);
+    }
+  }
+  function pileTransform(c) {
+    const l = pileLook.get(c.id) || { rot: 0, dx: 0, dy: 0 };
+    return 'translate(-50%,-50%) translate(' + l.dx + '%,' + l.dy + '%) rotate(' + l.rot + 'deg)';
+  }
+
+  // ---------------------------------------------------------------- Motion
+  // Before redrawing, note where every card is. After redrawing, any card
+  // that moved slides from its old spot to its new one. New cards fly in
+  // from where they came from (deck, pile, a player).
+  function snapshot() {
+    const m = new Map();
+    document.querySelectorAll('.card[data-id]:not(.burning)').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      m.set(el.dataset.id, { x: r.left + r.width / 2, y: r.top + r.height / 2, w: el.offsetWidth, a: angleOf(el) });
+    });
+    return m;
+  }
+
+  // How far an element is turned on screen, counting the turns of the
+  // boxes it sits in (e.g. a side player's row is turned 90°).
+  function angleOf(el) {
+    let a = 0;
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.transform && cs.transform !== 'none') { const m = new DOMMatrix(cs.transform); a += Math.atan2(m.b, m.a) * 180 / Math.PI; }
+      if (cs.rotate && cs.rotate !== 'none') a += parseFloat(cs.rotate) || 0;
+    }
+    return a;
+  }
+  // Shortest turn from one angle to another, in degrees.
+  function turnBetween(from, to) { let d = (from - to) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
+
+  function centerOf(el) {
+    const r = el.getBoundingClientRect();
+    const c = el.classList.contains('card') ? el : el.querySelector('.card');
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: c ? c.offsetWidth : el.offsetWidth || 40, /* empty deck: its box is card-sized */ a: angleOf(c || el) };
+  }
+
+  // The `translate` to animate from so a card that is also turned by `rot` and
+  // scaled by `sc` has its CENTRE at screen offset (dx, dy) from where it rests.
+  // Needed because the turn/scale happen around the card's transform-origin
+  // (my hand cards pivot from well below the card) and on top of its own
+  // transform, and the translate is in the parent's (maybe turned) frame.
+  function startShift(el, dx, dy, rot, sc) {
+    const cs = getComputedStyle(el);
+    const o = cs.transformOrigin.split(' ').map(parseFloat);
+    const m = cs.transform && cs.transform !== 'none' ? new DOMMatrix(cs.transform) : new DOMMatrix();
+    const v = m.transformPoint(new DOMPoint(el.offsetWidth / 2 - o[0], el.offsetHeight / 2 - o[1]));
+    const r = rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    const fx = sc * (c * v.x - s * v.y) - v.x, fy = sc * (s * v.x + c * v.y) - v.y; // centre drift from the turn
+    const pa = -angleOf(el.parentElement) * Math.PI / 180, pc = Math.cos(pa), ps = Math.sin(pa);
+    return { x: pc * dx - ps * dy - fx, y: ps * dx + pc * dy - fy };
+  }
+
+  // Slide (and turn) a card from where it was to where it is now.
+  function flyFrom(el, from, delay, dur, stayLow, ease) {
+    const r = el.getBoundingClientRect();
+    const dx = from.x - (r.left + r.width / 2), dy = from.y - (r.top + r.height / 2);
+    const sc = from.w && el.offsetWidth ? from.w / el.offsetWidth : 1;
+    const rot = from.a !== undefined ? turnBetween(from.a, angleOf(el)) : 0;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sc - 1) < 0.02 && Math.abs(rot) < 1) return;
+    if (!stayLow) el.style.zIndex = 50; // stayLow: slides along the table, under that player's hand shadow
+    const st = startShift(el, dx, dy, rot, sc);
+    const anim = el.animate(
+      [{ translate: st.x + 'px ' + st.y + 'px', scale: sc, rotate: rot + 'deg' }, { translate: '0px 0px', scale: 1, rotate: '0deg' }],
+      { duration: dur || T.MOVE_MS, delay: delay || 0, easing: ease || EASE, fill: 'backwards' });
+    anim.onfinish = () => { el.style.zIndex = ''; };
+  }
+
+  // A temporary card back sliding off the edge into an opponent's hand
+  // (no fading: it really goes off toward them). Turns to face their edge.
+  function ghost(from, to, delay, de) {
+    const g = cardEl(null, 'ghost');
+    g.style.setProperty('--cw', (to.w || from.w || 40) + 'px');
+    // inside the table, under the room light layers, so it gets the same light film as every other card
+    const t = $('table'), tr = t.getBoundingClientRect();
+    t.appendChild(g);
+    g.style.left = to.x - tr.left - g.offsetWidth / 2 + 'px';
+    g.style.top = to.y - tr.top - g.offsetHeight / 2 + 'px';
+    const sc = from.w && to.w ? from.w / to.w : 1;
+    const rot = from.a !== undefined && to.a !== undefined ? turnBetween(from.a, to.a) : 0;
+    g.style.setProperty('--rot', (to.a || 0) + rot + 'deg'); // shadow matches the card it lifts off (it's off-screen by the end)
+    const anim = g.animate(
+      [{ translate: (from.x - to.x) + 'px ' + (from.y - to.y) + 'px', scale: sc, rotate: (to.a || 0) + rot + 'deg' },
+       { translate: '0px 0px', scale: 1, rotate: (to.a || 0) + 'deg' }],
+      // 'forwards', not 'both': while it waits it stays off-screen (its resting spot), so it doesn't sit on
+      // the deck doubling the top card's shadow; it appears exactly on the top card as it lifts off
+      { duration: de ? de.ms : T.MOVE_MS, delay: delay || 0, easing: de ? de.e : EASE, fill: 'forwards' });
+    anim.onfinish = () => g.remove();
+  }
+
+  // Picking up the pile: like a hand raking the cards in. A quick shove pinches
+  // the loose cards in from the sides of a straight line to the player,
+  // then they drag slowly along it to them. Messy on purpose: each card
+  // keeps (roughly) its own angle and its own spot in the bunch.
+  const SCOOP_SHOVE = 140, SCOOP_DRAG = 650;
+  function scoopPile(p) {
+    const fx = $('fx');
+    const pileBox = $('pile').getBoundingClientRect();
+    const pc = { x: pileBox.left + pileBox.width / 2, y: pileBox.top + pileBox.height / 2 };
+    // Mine: raked right past my hand and off the bottom of the screen
+    // (then the cards come back on into the fan, see animate()).
+    const tb = $('table').getBoundingClientRect();
+    const to = p === ME ? { x: centerOf($('myHand')).x, y: tb.bottom + tb.width * 0.45 } : offscreenSpot(p);
+    let ex = to.x - pc.x, ey = to.y - pc.y;
+    if (p !== ME) { ex *= 1.3; ey *= 1.3; } // well past their edge
+    const len = Math.hypot(ex, ey) || 1;
+    const dx = ex / len, dy = ey / len; // straight at the player
+    const nx = -dy, ny = dx;            // across that line
+    const cards = Array.from($('pile').querySelectorAll('.card'));
+    const total = SCOOP_SHOVE + SCOOP_DRAG;
+    const jit = (a) => (Math.random() * 2 - 1) * a;
+    cards.forEach((src, i) => {
+      const l = pileLook.get(src.dataset.id) || { rot: 0, dx: 0, dy: 0 };
+      const w = src.offsetWidth, h = src.offsetHeight;
+      const ox = l.dx / 100 * w, oy = l.dy / 100 * h; // its spot in the pile, in px
+      const across = ox * nx + oy * ny;
+      // shove: pinched most of the way toward the line, nudged a touch forward
+      const sx = ox - nx * across * 0.65 + dx * 6, sy = oy - ny * across * 0.65 + dy * 6;
+      const r1 = l.rot + jit(9), r2 = r1 + jit(14);
+      // drag: straight to the player
+      const fxp = sx + ex, fyp = sy + ey;
+      const tf = (x, y, r) => 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%) rotate(' + r + 'deg)';
+      const el = src.cloneNode(true);
+      delete el.dataset.id; // just the look of the card, not tracked
+      el.style.transform = tf(fxp, fyp, r2);
+      fx.appendChild(el);
+      const lag = Math.min(0.08, i * 0.012); // the rake catches some a hair later
+      el.animate([
+        { transform: tf(ox, oy, l.rot), offset: 0 },
+        { transform: tf(ox, oy, l.rot), offset: lag, easing: 'cubic-bezier(.1,.9,.3,1)' },
+        { transform: tf(sx, sy, r1), offset: lag + SCOOP_SHOVE / total, easing: 'cubic-bezier(.45,0,.6,1)' },
+        { transform: tf(fxp, fyp, r2), offset: 1 },
+      ], { duration: total, fill: 'forwards' }).onfinish = () => el.remove();
+    });
+  }
+
+  function playerSpot(p) {
+    if (p === ME) return centerOf($('myHand'));
+    const el = document.querySelector('.rail[data-p="' + p + '"] .shadowHand') ||
+               document.querySelector('.rail[data-p="' + p + '"]');
+    return centerOf(el || $('table'));
+  }
+
+  function animate(before, fresh, pileIds) {
+    // draws start from where the deck's top card really sits (each layer is a little off), not the deck's middle
+    const deckEl = $('deck'), deckTop = deckEl.lastElementChild;
+    const deckSpot = deckTop ? centerOf(deckTop) : centerOf(deckEl);
+    const de = drawEase(); // cards leaving the deck ease out softly
+    const iPickedUp = fresh.some((e) => e.t === 'pickup' && e.p === ME);
+    const pickArrive = SCOOP_SHOVE + SCOOP_DRAG; // when the raked pile has gone off the bottom
+    let pk = 0;
+    // Short beat after a play before the top-up draw, so the two read as separate moves.
+    const playedThenDrew = (p) => fresh.some((e) => e.t === 'play' && e.p === p) ? T.MOVE_MS * 0.6 + T.DRAW_PAUSE : 0;
+    const myDrawDelay = playedThenDrew(ME);
+    let k = 0;
+    // Cards just played land with weight; a fast flick of mine lands faster and harder.
+    const mySlam = slam && Date.now() - slam.at < 1500 ? slam : null;
+    slam = null;
+    const landed = [];
+    let landAt = 0, shook = false;
+    document.querySelectorAll('.card[data-id]').forEach((el) => {
+      const id = el.dataset.id;
+      const inHand = !!el.closest('#myHand');
+      // Picked-up cards that were showing on the pile must NOT slide straight
+      // from the pile into my hand: they leave with the rake and come back on.
+      const old = iPickedUp && inHand && pileIds && pileIds.has(id) ? null : before.get(id);
+      const played = (el.closest('#pile') || el.closest('#fx')) && !el.classList.contains('wiping') &&
+        fresh.find((e) => (e.t === 'play' || e.t === 'flipFail') && e.cards.some((c) => c.id === id));
+      if (played) {
+        const mine = played.p === ME;
+        const dur = mine && mySlam
+          ? Math.max(140, Math.min(T.MOVE_MS, T.MOVE_MS * 0.9 * 900 / Math.max(mySlam.speed, 300)))
+          : T.MOVE_MS;
+        landAt = Math.max(landAt, slamFrom(el, old || offscreenSpot(played.p), dur));
+        landed.push(el);
+        if (mine) el.dataset.mine = '1';
+        if (mine && mySlam) shook = true;
+        return;
+      }
+      // My old hand cards hold still until the pile has gone off-screen, then make room.
+      // (hand cards: stayLow = keep their own place in the fan's stacking while they move, so a card
+      // coming in tucks between its neighbours instead of riding on top and then dropping under)
+      if (old) { flyFrom(el, old, iPickedUp && inHand ? pickArrive - 80 : 0, undefined, inHand); return; }
+      if (el.closest('#pile')) {
+        flyFrom(el, deckSpot, 0, de.ms, false, de.e);
+      } else if (inHand) {
+        if (iPickedUp) {
+          // the pile went off the bottom of the screen; its cards now slide
+          // back on one at a time, quickly, each into its spot in the fan
+          const tb = $('table').getBoundingClientRect();
+          const from = { x: tb.left + tb.width * (0.5 + (Math.random() * 2 - 1) * 0.15),
+                         y: tb.bottom + el.offsetHeight * 0.9, w: el.offsetWidth, a: Math.random() * 30 - 15 };
+          flyFrom(el, from, pickArrive + pk++ * 70, 260, true);
+        } else {
+          // drawn: a face-down card leaves the deck and goes off the bottom (behind me), then the
+          // real card slides back up into its spot in the fan, the way a pickup comes back
+          const d = myDrawDelay + k * 60, back = d + de.ms + 40 + k * 30;
+          k++;
+          ghost(deckSpot, offscreenSpot(ME), d, de);
+          el.style.visibility = 'hidden';
+          setTimeout(() => { el.style.visibility = ''; }, back);
+          const tb = $('table').getBoundingClientRect();
+          flyFrom(el, { x: tb.left + tb.width * (0.5 + (Math.random() * 2 - 1) * 0.15),
+                        y: tb.bottom + el.offsetHeight * 0.9, w: el.offsetWidth, a: Math.random() * 30 - 15 }, back, 260, true);
+        }
+      }
+    });
+    // the deck keeps the drawn cards' layers until the first one leaves; then it drops to its real size
+    const drawEv = fresh.find((e) => e.t === 'draw');
+    if (drawEv) setTimeout(() => {
+      while (deckEl.children.length > +deckEl.dataset.final) deckEl.lastElementChild.remove();
+    }, playedThenDrew(drawEv.p));
+    for (const e of fresh) {
+      if (e.p === ME || e.p === undefined) continue;
+      if (e.t === 'draw') for (let i = 0; i < e.n; i++) ghost(deckSpot, offscreenSpot(e.p), playedThenDrew(e.p) + i * 70, de);
+    }
+    if (landed.length) setTimeout(() => buzz(shook ? 9 : 4), landAt);
+    const burnEv = fresh.find((e) => e.t === 'burn');
+    if (burnEv) {
+      setTimeout(wipeBurned, landAt + 150);
+      burnClearAt = Date.now() + landAt + 150 + BURN_WIPE_MAX; // bots wait for the table to clear
+    } else if (fresh.some((e) => e.t === 'play' || e.t === 'flipFail')) {
+      wipeBurned(); // a new card is coming down: any burned cards still sitting there go NOW, so none look left behind
+    }
+  }
+  let burnClearAt = 0;
+  const BURN_WIPE_MAX = 700; // longest a burned card takes to fly off (incl. its small start delay)
+
+  // Burned cards blow apart: each one flies off the table in its own random
+  // direction, spinning hard, at its own speed (so it never looks like the
+  // tidy straight-line pickup).
+  function wipeBurned() {
+    const fx = $('fx');
+    const cards = Array.from(fx.querySelectorAll('.card.burning:not(.wiping)'));
+    if (!cards.length) return;
+    const t = $('table'), far = Math.hypot(t.clientWidth, t.clientHeight) * 0.85;
+    let last = 0;
+    cards.forEach((el) => {
+      el.classList.add('wiping');
+      el.style.transition = 'none';
+      const ang = Math.random() * Math.PI * 2;
+      const dist = far * (0.9 + Math.random() * 0.5);
+      const spin = (Math.random() < 0.5 ? -1 : 1) * (200 + Math.random() * 520);
+      const dur = 360 + Math.random() * 260, delay = Math.random() * 80; // max = BURN_WIPE_MAX
+      last = Math.max(last, dur + delay);
+      el.animate([
+        { translate: '0px 0px', rotate: '0deg', scale: 1 },
+        { translate: Math.cos(ang) * dist * 0.08 + 'px ' + Math.sin(ang) * dist * 0.08 + 'px', rotate: spin * 0.1 + 'deg', scale: 1.08, offset: 0.12 },
+        { translate: Math.cos(ang) * dist + 'px ' + Math.sin(ang) * dist + 'px', rotate: spin + 'deg', scale: 1.15 }],
+        { duration: dur, delay, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }).onfinish = () => el.remove();
+    });
+    // nothing gets left behind
+    setTimeout(() => fx.querySelectorAll('.card.burning.wiping').forEach((c) => c.remove()), last + 100);
+  }
+
+  // Someone won: everyone else throws a tantrum. Table cards get shoved in
+  // and knocked crooked; hands get flung face-up onto the table in front of them.
+  function tantrum(v) {
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    // A beat for the win to sink in, then each loser blows up in turn, in a
+    // random order and with uneven gaps, so it never reads as a neat sequence.
+    const react = v.players.map(() => 0);
+    const losers = v.players.map((_, i) => i).filter((i) => i !== v.winner).sort(() => Math.random() - 0.5);
+    let at = TANTRUM_WAIT;
+    losers.forEach((i) => { react[i] = at; at += 50 * rnd(0.55, 1.45); }); // gap between players (tuned in mockups/tantrum.html)
+    // A player WITH a hand flings it down (below). A player with NO hand left shoves their
+    // table cards instead: each knocked a little toward the middle and turned crooked.
+    losers.forEach((i) => {
+      if (v.players[i].hand && v.players[i].hand.length) return;
+      const cards = document.querySelectorAll('.rail[data-p="' + i + '"] .slot .card');
+      cards.forEach((c, k) => {
+        // in the rail's own frame: -Y is toward the middle of the table
+        const x = rnd(-1, 1) * SHOVE.side, y = -SHOVE.dist * rnd(0.6, 1.2), r = rnd(-1, 1) * SHOVE.turn;
+        c.animate([{ translate: '0 0', rotate: '0deg' }, { translate: x + 'cqw ' + y + 'cqw', rotate: r + 'deg' }],
+          { duration: SHOVE.ms * rnd(0.85, 1.2), delay: react[i] + 40 + k * SHOVE.stagger * rnd(0.5, 1.5),
+            easing: 'cubic-bezier(.15,.85,.3,1)', fill: 'forwards' });
+      });
+    });
+    losers.forEach((i) => setTimeout(() => {
+      const sh = document.querySelector('.rail[data-p="' + i + '"] .shadowHand');
+      if (sh) sh.style.visibility = 'hidden';
+      if (i === ME) $('myHand').style.visibility = 'hidden'; // my hand is now the flung copy
+    }, react[i] + 80));
+    // Each hand is tossed down as one: the whole fan, face-up, slid a short
+    // way out from their edge (not far into the middle), turned only a little.
+    const layer = $('tantrum');
+    const tr = t.getBoundingClientRect();
+    v.players.forEach((p, i) => {
+      if (i === v.winner || !p.hand || !p.hand.length) return;
+      const pos = seatOf(i, v.players.length);
+      const from = i === ME ? centerOf($('myHand')) : offscreenSpot(i);
+      if (i === ME) from.y -= $('table').clientWidth * HAND_CW * 0.4; // middle of my fanned cards
+      const reach = 0.8; // share of the way from their edge to the "in front of" spot
+      const tx = (pos.x + (pos.fx - pos.x) * reach + rnd(-4, 4)) / 100 * W;
+      const ty = (pos.y + (pos.fy - pos.y) * reach + rnd(-3, 3)) / 100 * H;
+      const startRot = i === ME ? 0 : pos.rot;
+      const endRot = pos.rot + rnd(-14, 14);
+      const hand = document.createElement('div');
+      hand.className = 'tossedHand';
+      hand.style.left = tx + 'px';
+      hand.style.top = ty + 'px';
+      hand.style.rotate = endRot + 'deg';
+      const n = p.hand.length;
+      const step = Math.min(W * 0.09, W * 0.62 / Math.max(1, n - 1));
+      const deg = n > 1 ? Math.min(5, 26 / (n - 1)) : 0;
+      // Each player throws differently: some hands land neat, some spill messy,
+      // and the cards spread out from a tight bunch as they hit, a few trailing.
+      const mess = Math.random();
+      const land = 300 * rnd(0.9, 1.1);
+      p.hand.forEach((c, k) => {
+        const el = cardEl(c);
+        const o = k - (n - 1) / 2;
+        const jx = rnd(-1, 1) * mess * step * 0.8, jy = rnd(-1, 1) * mess * W * 0.06;
+        const jr = rnd(-1, 1) * (4 + mess * 28);
+        const fan = 'translate(-50%,-50%) translateX(' + (o * step + jx) + 'px) translateY(' + jy + 'px) rotate(' + (o * deg + jr) + 'deg)';
+        el.style.transform = fan;
+        hand.appendChild(el);
+        // start bunched up in the hand, fan/spill out as it lands
+        const bunch = 'translate(-50%,-50%) translateX(' + o * step * 0.15 + 'px) rotate(' + o * deg * 0.3 + 'deg)';
+        const lag = rnd(0, 60 + mess * 140);
+        el.animate([{ transform: bunch }, { transform: bunch, offset: 0.55 }, { transform: fan }],
+          { duration: land + lag + rnd(80, 220), delay: react[i] + 60, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'backwards' });
+      });
+      layer.appendChild(hand);
+      hand.animate([
+        { translate: (from.x - tr.left - tx) + 'px ' + (from.y - tr.top - ty) + 'px', rotate: endRot + turnBetween(startRot, endRot) + 'deg' },
+        { translate: '0px 0px', rotate: endRot + 'deg' }],
+        { duration: land, delay: react[i] + 60, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
+    });
+    buzz([10, 40, 14]);
+    return at + 800; // ms until the last one has landed
+  }
+
+  // Phone vibration (Android; iPhones ignore it).
+  // OFF for now (iPhones can't vibrate, so it'd be uneven between friends).
+  // Flip to true to bring all the buzzes back.
+  const BUZZ_ON = false;
+  function buzz(pattern) { if (!BUZZ_ON) return; try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* not allowed here */ } }
+
+  // Just past a player's edge of the screen: where their hand really is.
+  function offscreenSpot(p) {
+    const pos = seatOf(p, S.players.length);
+    const r = $('table').getBoundingClientRect();
+    const ox = (pos.x - 50) / 50, oy = (pos.y - 50) / 50; // outward direction
+    // far enough out that a whole card (even turned sideways) is out of sight
+    return { x: r.left + (pos.x / 100 + ox * 0.22) * r.width, y: r.top + (pos.y / 100) * r.height + oy * 0.22 * r.width,
+             w: r.width * HAND_CW, a: pos.rot };
+  }
+
+  // A played card is tossed: fast off the hand, slowing as it slides in on a
+  // slight curve, a little spin, then a small bump as it lands. Returns ms until it hits.
+  function slamFrom(el, from, dur) {
+    const r = el.getBoundingClientRect();
+    const dx = from.x - (r.left + r.width / 2), dy = from.y - (r.top + r.height / 2);
+    const sc = from.w && el.offsetWidth ? from.w / el.offsetWidth : 1;
+    const rot = from.a !== undefined ? turnBetween(from.a, angleOf(el)) : 0;
+    const bend = (Math.random() < 0.5 ? -1 : 1) * 0.07;          // curve of the throw
+    const mx = dx * 0.28 - dy * bend, my = dy * 0.28 + dx * bend; // 72% of the way there by the middle frame
+    el.style.zIndex = 50;
+    const s0 = startShift(el, dx, dy, rot, sc), s1 = startShift(el, mx, my, rot * 0.3, 1);
+    // One clean glide that slows right onto its spot: no squash, no bounce.
+    const anim = el.animate([
+      { translate: s0.x + 'px ' + s0.y + 'px', scale: sc, rotate: rot + 'deg' },
+      { translate: s1.x + 'px ' + s1.y + 'px', scale: 1, rotate: rot * 0.3 + 'deg', offset: 0.45 },
+      { translate: '0px 0px', scale: 1, rotate: '0deg' },
+    ], { duration: dur, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'backwards' });
+    anim.onfinish = () => { el.style.zIndex = ''; };
+    return dur;
+  }
+
+  // Finger speed (px/s), smoothed, for flings.
+  function track(g, e) {
+    const t = performance.now();
+    if (g.t) {
+      const dt = Math.max(1, t - g.t);
+      g.vx = 0.6 * (e.clientX - g.lx) / dt * 1000 + 0.4 * (g.vx || 0);
+      g.vy = 0.6 * (e.clientY - g.ly) / dt * 1000 + 0.4 * (g.vy || 0);
+    }
+    g.lx = e.clientX; g.ly = e.clientY; g.t = t;
+  }
+  function noteFling(g) { slam = { speed: Math.hypot(g.vx || 0, g.vy || 0), at: Date.now() }; }
+
+  // ---------------------------------------------------------------- Draw
+  function render() {
+    if (gesture) { renderPending = true; return; } // don't yank a card out from under a finger
+    const before = snapshot();
+    const v = Engine.viewFor(S, ME);
+    lastView = v;
+    const fresh = v.events.filter((e) => e.seq > seenSeq);
+    if (v.events.length) seenSeq = v.events[v.events.length - 1].seq;
+    cleanSelection(v);
+
+    const pick = fresh.find((e) => e.t === 'pickup');
+    const pileIds = new Set(Array.from(document.querySelectorAll('#pile .card[data-id]'), (el) => el.dataset.id));
+    if (pick) scoopPile(pick.p); // copies of the pile get swept up before it's cleared
+
+    renderSeats(v, fresh);
+    renderCenter(v, fresh);
+    renderHand(v);
+    animate(before, fresh, pileIds);
+    updateReveal(v, fresh);
+
+    const me = v.players[ME];
+    $('btnReady').hidden = revealBusy || !(v.phase === 'setup' && !me.ready);
+    $('btnReady').disabled = me.faceUp.length !== Engine.TABLE_CARDS;
+    if (fresh.some((e) => e.t === 'win')) {
+      // The winner's name drops in first (table not darkened yet, so the tantrum shows),
+      // then the losers throw their tantrum, then the table darkens and Rematch? appears.
+      winReady = true;
+      $('winScreen').classList.add('early');
+      setTimeout(() => {
+        // started TANTRUM_WAIT early, so the first loser blows up just as the name settles
+        const ms = tantrum(v);
+        setTimeout(() => $('winScreen').classList.remove('early'), ms);
+      }, WIN_TEXT_MS - TANTRUM_WAIT);
+    }
+    $('winScreen').hidden = !(v.phase === 'over' && winReady);
+    if (v.phase === 'over') {
+      $('winText').textContent = v.winner === ME ? 'You win!' : v.players[v.winner].name + ' wins';
+      $('btnRestart').textContent = net && net.mode === 'guest' ? 'Host deals next…' : 'Rematch?';
+      $('btnRestart').disabled = !!(net && net.mode === 'guest');
+    }
+  }
+
+  // ---------------------------------------------------- Who goes first
+  // Once everyone has picked their face-ups: everyone tosses their lowest card
+  // into the middle, lowest starts and that card is played for them.
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // A player's lowest card is tossed from their hand (off their edge) into the
+  // middle, landing a little toward their own side, slightly turned. Fast off
+  // the hand, slowing onto its spot with a bit of spin.
+  function tossCard(p, card) {
+    const n = lastView.players.length, pos = seatOf(p, n);
+    const el = cardEl(card, 'toss');
+    el.dataset.p = p;
+    const x = 50 + (pos.x - 50) * 0.36, y = 50 + (pos.y - 50) * 0.19; // in the middle, leaning to their side
+    el.style.left = x + 'cqw';
+    el.style.top = y + 'cqh';
+    const r = Math.random() * 28 - 14;
+    el.style.transform = 'rotate(' + r + 'deg)';
+    $('reveal').appendChild(el);
+    const tb = $('table').getBoundingClientRect(), from = offscreenSpot(p);
+    const dx = from.x - (tb.left + tb.width * x / 100), dy = from.y - (tb.top + tb.height * y / 100);
+    const spin = turnBetween(pos.rot, r) * 0.5 + (Math.random() * 30 - 15);
+    el.animate([{ translate: dx + 'px ' + dy + 'px', rotate: spin + 'deg' }, { translate: '0px 0px', rotate: '0deg' }],
+      { duration: 420, easing: 'cubic-bezier(.2,.75,.3,1)' });
+    el._back = { dx, dy, spin };
+    return el;
+  }
+  // ...and pulled back off to its owner.
+  function takeBack(el, delay) {
+    const b = el._back;
+    return el.animate([{ translate: '0px 0px', rotate: '0deg' }, { translate: b.dx + 'px ' + b.dy + 'px', rotate: b.spin + 'deg' }],
+      { duration: 320, delay: delay || 0, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).finished
+      .then(() => el.remove());
+  }
+  function updateReveal(v, fresh) {
+    const ev = fresh.find((e) => e.t === 'reveal');
+    if (ev) { playReveal(ev); return; }
+    if (!revealBusy) $('reveal').innerHTML = '';
+  }
+
+  // Each player tosses their lowest card into the middle, highest first,
+  // lowest last (no zoom). The lowest gets a white outline. Ties take theirs
+  // back and toss their next-lowest. Then the others take theirs back and the
+  // starter's card goes straight onto the pile.
+  async function playReveal(ev) {
+    revealBusy = true;
+    const layer = $('reveal');
+    layer.innerHTML = '';
+    await sleep(300);
+    let shown = [];
+    for (let r = 0; r < ev.rounds.length; r++) {
+      const round = ev.rounds[r];
+      if (r > 0) {
+        await Promise.all(shown.map((el, k) => takeBack(el, k * 60)));
+        await sleep(200);
+      }
+      const val = (p) => Engine.VALUE[round.cards[p].rank];
+      const order = round.players.slice().sort((a, b) => val(b) - val(a) || Math.random() - 0.5);
+      shown = [];
+      for (const p of order) {
+        shown.push(tossCard(p, round.cards[p]));
+        await sleep(T.REVEAL_HOLD * 0.5);
+      }
+      const low = Math.min(...round.players.map(val));
+      shown.forEach((el) => { if (val(+el.dataset.p) === low) el.classList.add('lead'); });
+      await sleep(T.REVEAL_HOLD);
+    }
+    // The starter plays their FIRST-round lowest card. If that's the card on the
+    // table now, it stays and slides onto the pile; everything else goes back.
+    const first = ev.rounds[0] && ev.rounds[0].cards[ev.starter];
+    const keep = shown.find((el) => first && el.dataset.id === String(first.id));
+    await Promise.all(shown.filter((el) => el !== keep).map((el, k) => takeBack(el, k * 60)));
+    if (keep) keep.classList.remove('lead');
+    await sleep(150);
+    revealBusy = false;
+    // (online guests don't play it themselves: the host's phone does, and it arrives in the move list)
+    if (first && S.phase === 'play' && S.turn === ev.starter && !(net && net.mode === 'guest')) {
+      hostApply(ev.starter, { type: 'play', cardIds: [first.id] });
+    }
+    render(); // the kept card flies from the middle onto the pile, then the reveal layer clears
+    scheduleBot();
+    flushNet(); // moves that arrived while the reveal played
+  }
+  // Casino table lines: white boxes printed on the felt for each player's table cards, the deck
+  // and a ring for the pile. Static DOM, rebuilt only when the seating changes; CSS shows it in vegas only.
+  let linesKey = '';
+  function drawLines(n, seats) {
+    const key = n + ':' + ME;
+    if (key === linesKey) return;
+    linesKey = key;
+    let h = '<i class="lnTrack"></i><i class="lnDeck"></i><i class="lnPile"></i>';
+    for (let i = 0; i < n; i++) {
+      const pos = SEAT_POS[seats[(i - ME + n) % n]];
+      h += '<b class="lnRail" style="--ax:' + pos.x + 'cqw;--ay:' + pos.y + 'cqh;--rot:' + pos.rot + 'deg">' +
+           '<i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i></b>';
+    }
+    $('lines').innerHTML = h;
+  }
+  // Every player's table cards along their own edge (you at the bottom).
+  function renderSeats(v, fresh) {
+    const box = $('seats');
+    box.innerHTML = '';
+    const n = v.players.length;
+    const seats = SEATS[n] || SEATS[4];
+    const changes = []; // shadow hands whose card count changed
+    drawLines(n, seats);
+    v.players.forEach((p, i) => {
+      const pos = SEAT_POS[seats[(i - ME + n) % n]];
+      const mine = i === ME;
+      const rail = document.createElement('div');
+      rail.className = 'rail';
+      rail.dataset.p = i;
+      rail.style.setProperty('--ax', pos.x + 'cqw');
+      rail.style.setProperty('--ay', pos.y + 'cqh');
+      rail.style.setProperty('--rot', pos.rot + 'deg');
+      // which way this row slides off the table during the start reveal
+      rail.style.setProperty('--offx', (pos.x - 50) * 0.6 + 'cqw');
+      rail.style.setProperty('--offy', (pos.y - 50) * 0.6 + 'cqh');
+      if (v.phase === 'play' && v.turn === i && !mine) rail.classList.add('turn');
+      // Slide the cards into view when that player is playing from the table.
+      const onTable = p.handCount === 0 && v.deckCount === 0;
+      if (mine && (onTable || v.phase === 'setup')) rail.classList.add('raised'); // others' rows stay put
+
+      const slots = Math.max(p.hidden.length, p.faceUp.length, Engine.TABLE_CARDS);
+      for (let k = 0; k < slots; k++) {
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+        slot.style.setProperty('--i', k);
+        const h = p.hidden[k], u = p.faceUp[k];
+        if (h) {
+          const back = cardEl(h);
+          if (mine && !u && v.playable.zone === 'hidden' && v.playable.ids.includes(h.id)) {
+            back.classList.add('playable');
+            grabbable(back, h.id, 'hidden');
+          }
+          slot.appendChild(back);
+        }
+        if (u) {
+          const up = cardEl(u, 'up');
+          if (mine) hookTableCard(up, u, v);
+          slot.appendChild(up);
+        }
+        rail.appendChild(slot);
+      }
+
+      if (!mine) { // faint shadow of their hand
+        const sh = document.createElement('div');
+        sh.className = 'shadowHand';
+        // Big shadow cards, so spread them wider and tilt each more: every
+        // card's top corner shows as its own notch, so 3 reads as 3.
+        const now = Math.min(p.handCount, 12), was = shadowCount.get(i);
+        shadowCount.set(i, now);
+        // cards they just played out of their hand (a play + top-up draw leaves the count unchanged)
+        const played = (fresh || []).reduce((a, e) => a + (e.t === 'play' && e.p === i && e.from === 'hand' ? e.cards.length : 0), 0);
+        const animateIt = was !== undefined && (was !== now || played > 0) && !$('table').classList.contains('dealIntro');
+        const picked = (fresh || []).some((e) => e.t === 'pickup' && e.p === i); // they just scooped up the pile
+        shadowFan(sh, animateIt ? was : now); // start from what it showed before...
+        rail.appendChild(sh);
+        if (animateIt) changes.push([sh, was, now, played, picked]);
+      }
+      box.appendChild(rail);
+    });
+    changes.forEach(([sh, was, now, played, picked]) => {
+      // ...then move to the new count. After a pickup, wait until the scooped cards have
+      // reached them (plus a beat) before their shadow hand sorts in the new cards.
+      if (picked) setTimeout(() => { if (sh.isConnected) shadowChange(sh, was, now, played); }, SCOOP_SHOVE + SCOOP_DRAG + PICKUP_SHADOW_GAP);
+      else shadowChange(sh, was, now, played);
+    });
+  }
+  const PICKUP_SHADOW_GAP = 350; // ms after a pickup lands before the shadow hand grows
+  const shadowCount = new Map(); // player → cards their shadow hand last showed
+
+  // A shadow hand gaining or losing cards: new ones slide in from the player's
+  // edge one after another, leaving ones slide back off it, and the rest
+  // spread out / close up to make room (same moves as the opening deal).
+  // played = cards they just played from their hand: those leave first, and any
+  // top-up draw comes back in a beat later (so a play + draw still shows as
+  // one out, one in, even though the count ends where it started).
+  function shadowChange(sh, was, now, played) {
+    const mid = Math.max(0, Math.min(was, was - played));
+    shadowStep(sh, was, mid);
+    if (mid !== now) setTimeout(() => { if (sh.isConnected) shadowStep(sh, mid, now); }, played ? T.MOVE_MS * 0.6 + T.DRAW_PAUSE : 0);
+  }
+  function shadowStep(sh, was, now) {
+    if (was === now) return;
+    void sh.offsetWidth; // lock in the old fan so the spread below animates
+    const off = '0 ' + shadowSlide() + 'px';
+    const live = () => Array.from(sh.children).filter((c) => !c.classList.contains('leaving'));
+    if (now > was) {
+      for (let k = was; k < now; k++) {
+        const c = cardEl(null);
+        sh.appendChild(c);
+        c.animate([{ translate: off }, { translate: '0 0' }],
+          { duration: 300, delay: (k - was) * 70, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+      }
+    } else {
+      const cards = live();
+      for (let k = was - 1; k >= now; k--) {
+        const c = cards[k];
+        if (!c) continue;
+        c.classList.add('leaving');
+        c.animate([{ translate: '0 0' }, { translate: off }],
+          { duration: 260, delay: (was - 1 - k) * 70, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+          .onfinish = () => c.remove();
+      }
+    }
+    fanSpread(sh, now, shadowSpread(now), 9, live());
+  }
+
+  // Lay `count` card backs out in a little fan inside el.
+  function fan(el, count, spreadCw, maxDeg) {
+    for (let k = 0; k < count; k++) el.appendChild(cardEl(null));
+    fanSpread(el, count, spreadCw, maxDeg);
+  }
+  // (Re)place the first `count` cards in el as a fan (used to close up the gap as a card leaves)
+  function fanSpread(el, count, spreadCw, maxDeg, list) {
+    const cards = list || el.children;
+    for (let k = 0; k < count && k < cards.length; k++) {
+      const c = cards[k];
+      const o = k - (count - 1) / 2;
+      c.style.setProperty('--x', 'calc(var(--cw) * ' + (o * spreadCw) + ')');
+      c.style.setProperty('--rot', (count > 1 ? o * Math.min(maxDeg, 45 / count) : 0) + 'deg');
+    }
+  }
+  // Opponent shadow hand: big shadow cards, spread wider and tilted more,
+  // so every card's top corner shows as its own notch (3 reads as 3).
+  const shadowSpread = (n) => (n > 1 ? Math.min(0.42, 2.4 / (n - 1)) : 0);
+  function shadowFan(sh, n) { fan(sh, n, shadowSpread(n), 9); }
+
+  // One look for the deck's layers, used by the real deck AND the opening stack,
+  // so the hand-over after the deal doesn't jump.
+  const DECK_LAYERS = 10;
+  const deckLayers = (count) => Math.min(Math.ceil(count / 4), DECK_LAYERS);
+  function deckLayerTf(k) {
+    const j = (n) => { const s = Math.sin(k * 12.9898 + n * 78.233) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+    return 'translate(' + (-k * 1.3 + j(1) * 1.5) + 'px,' + (-k * 1.3 + j(2) * 1.5) + 'px) rotate(' + j(3) * 2.2 + 'deg)';
+  }
+  function renderCenter(v, fresh) {
+    // Deck: thicker the more cards are left. Each layer sits a little off
+    // (fixed per layer, so it doesn't twitch) so you can see the depth.
+    const deck = $('deck');
+    deck.innerHTML = '';
+    // Cards just drawn haven't left yet (the draw waits a beat after the play): keep their layers
+    // until they go, so the deck doesn't change the moment a card is played. animate() trims it.
+    const pending = fresh.reduce((a, e) => a + (e.t === 'draw' ? e.n || 0 : 0), 0);
+    deck.dataset.final = v.deckCount ? deckLayers(v.deckCount) : 0;
+    if (v.deckCount + pending) {
+      const layers = deckLayers(v.deckCount + pending);
+      for (let k = 0; k < layers; k++) {
+        const c = cardEl(null);
+        c.style.transform = deckLayerTf(k);
+        deck.appendChild(c);
+      }
+    } // empty deck: nothing shown (no outline)
+
+    // Pile: the top few cards
+    const pile = $('pile');
+    pile.innerHTML = '';
+    const justBurned = fresh.some((e) => e.t === 'burn');
+    if (!v.pile.length && !justBurned) pileLook.clear(); // fresh pile: the next card can land any way
+    else assignPileLooks(v.pile, fresh);
+    v.pile.slice(-8).forEach((c) => {
+      const el = cardEl(c);
+      el.style.transform = pileTransform(c);
+      el.style.setProperty('--pr', (pileLook.get(c.id) || { rot: 0 }).rot + 'deg'); // shadow turned back to one screen direction
+      pile.appendChild(el);
+    });
+    if (justBurned) {
+      // Burned cards go to their own layer so redraws don't cut the wipe short.
+      v.lastBurn.slice(-8).forEach((c) => {
+        const el = cardEl(c, 'burning');
+        el.style.transform = pileTransform(c);
+        el.style.setProperty('--pr', (pileLook.get(c.id) || { rot: 0 }).rot + 'deg');
+        $('fx').appendChild(el);
+      });
+    }
+    // Only glows when you have to pick it up.
+    const pickable = v.canPickUp && !v.mustPickUp; // a lost flip is picked up for you
+    pile.classList.toggle('pickable', pickable);
+    pile.onclick = pickable ? () => act({ type: 'pickUp' }) : null;
+  }
+
+  // ---------------------------------------------------------------- My hand
+  const HAND_CW = 0.21; // hand card width as a share of table width (matches --cw: 21cqw)
+
+  function renderHand(v) {
+    const hand = $('myHand');
+    const o = myOptions(v);
+    const cards = v.players[ME].hand;
+    // Work out the fan BEFORE the new cards go on screen, so they appear
+    // already in place (doing it after made the hand jostle every redraw).
+    const L = fanLayout(cards.length);
+    hand.innerHTML = '';
+    hand.classList.toggle('setup', v.phase === 'setup'); // choosing face-ups: sifted card dips toward the row below
+    cards.forEach((c, i) => {
+      const el = cardEl(c);
+      if (v.phase !== 'setup' && o.zone === 'hand') {
+        if (o.ids.includes(c.id)) el.classList.add(o.mode === 'slip' ? 'slippable' : 'playable');
+        else if (o.mode === 'play') el.classList.add('dim');
+      }
+      el.style.setProperty('--x', L.xs[i] + 'px');
+      el.style.setProperty('--rot', L.rots[i] + 'deg');
+      el.style.setProperty('--arc', L.arcs[i] + 'px');
+      el.onpointerdown = handDown;
+      hand.appendChild(el);
+    });
+    hand._layout = L;
+  }
+
+  // Fan the hand: spread out, slightly turned, outer cards a little lower.
+  // Squeezes tighter as the hand grows so the end cards never leave the screen
+  // (the tilt pushes a card's top corner outward, so that's counted too).
+  function fanLayout(n) {
+    const W = $('table').clientWidth;
+    const cw = W * HAND_CW, ch = cw * 722 / 472;
+    const deg = n > 1 ? Math.min(4, 20 / (n - 1)) : 0;
+    const outer = (deg * (n - 1) / 2) * Math.PI / 180;
+    const tiltOut = ch * 1.3 * Math.sin(outer);           // corner swing from the tilt
+    const edge = W / 2 - cw / 2 - tiltOut - W * 0.02;     // furthest a card centre may go
+    const step = n > 1 ? Math.min(cw * 0.62, (2 * edge) / (n - 1)) : 0;
+    const xs = [], rots = [], arcs = [];
+    for (let i = 0; i < n; i++) {
+      const o = i - (n - 1) / 2;
+      xs.push(o * step);
+      rots.push(o * deg);
+      arcs.push(Math.abs(o * deg) * cw * 0.012);
+    }
+    return { n, cw, step, edge, xs, rots, arcs };
+  }
+
+  // While a finger holds the hand, the card under it pops up and the others
+  // slide aside so it shows in full — squeezing up against the screen edge
+  // rather than going past it.
+  function setFocus(i) {
+    const hand = $('myHand');
+    const L = hand._layout;
+    const cards = Array.from(hand.children);
+    if (!L || !cards.length) return;
+    const gap = L.cw * 0.72, n = cards.length;
+    const pos = L.xs.slice();
+    if (i >= 0) {
+      const fx = Math.max(-L.edge + (i > 0 ? gap : 0), Math.min(L.edge - (i < n - 1 ? gap : 0), L.xs[i]));
+      pos[i] = fx;
+      const nl = i, nr = n - 1 - i;
+      const ls = nl > 1 ? Math.min(L.step, (fx - gap + L.edge) / (nl - 1)) : 0;
+      const rs = nr > 1 ? Math.min(L.step, (L.edge - fx - gap) / (nr - 1)) : 0;
+      for (let k = 0; k < i; k++) pos[k] = Math.min(L.xs[k], fx - gap - (i - 1 - k) * ls);
+      for (let k = i + 1; k < n; k++) pos[k] = Math.max(L.xs[k], fx + gap + (k - i - 1) * rs);
+    }
+    cards.forEach((el, k) => {
+      el.classList.toggle('focus', k === i);
+      el.classList.remove('grouped');
+      el.style.setProperty('--push', (pos[k] - L.xs[k]) + 'px');
+    });
+  }
+
+  // Holding on a card for a moment also lifts every matching card to its
+  // left. A flick then plays the whole group.
+  const HOLD_GROUP_MS = 350;
+  function armGroup(g) {
+    clearTimeout(g.groupTimer);
+    g.group = [];
+    if (!lastView || lastView.phase !== 'play') return;
+    g.groupTimer = setTimeout(() => {
+      if (gesture !== g || g.fling) return;
+      const cards = Array.from($('myHand').children);
+      const focusEl = cards[g.focus];
+      const c = focusEl && myCard(lastView, focusEl.dataset.id);
+      if (!c) return;
+      // matching cards to the LEFT of the held one (the hand is sorted, so they sit together)
+      for (let k = g.focus - 1; k >= 0; k--) {
+        const m = myCard(lastView, cards[k].dataset.id);
+        if (!m || m.rank !== c.rank) break;
+        cards[k].classList.add('grouped');
+        g.group.push(m.id);
+      }
+      if (g.group.length) buzz(3);
+    }, HOLD_GROUP_MS);
+  }
+
+  function handIndexAt(x) {
+    const hand = $('myHand');
+    const L = hand._layout;
+    if (!L || !L.n) return 0;
+    const rel = x - hand.getBoundingClientRect().left;
+    let best = 0;
+    L.xs.forEach((cx, k) => { if (Math.abs(cx - rel) < Math.abs(L.xs[best] - rel)) best = k; });
+    return best;
+  }
+
+  function handDown(e) {
+    if (e.button || revealBusy) return;
+    e.preventDefault();
+    const cards = Array.from($('myHand').children);
+    gesture = { kind: 'hand', x0: e.clientX, y0: e.clientY, moved: false, fling: false,
+                focus: cards.indexOf(e.currentTarget) };
+    setFocus(gesture.focus);
+    armGroup(gesture);
+    window.addEventListener('pointermove', handMove);
+    window.addEventListener('pointerup', handUp);
+    window.addEventListener('pointercancel', handUp);
+  }
+
+  function handMove(e) {
+    const g = gesture;
+    if (!g) return;
+    track(g, e);
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (!g.moved && Math.hypot(dx, dy) > TAP_SLOP) g.moved = true;
+    const cards = $('myHand').children;
+    const el = cards[g.focus];
+    const lifted = () => [el].concat(Array.from(cards).filter((c) => c.classList.contains('grouped')));
+    // Pull a card out of the hand: up toward the pile when playing,
+    // down toward your table row while choosing face-up cards.
+    // Measured from where the finger is NOW (not where it first touched),
+    // so sliding along the hand first doesn't throw the card sideways.
+    const dir = lastView && lastView.phase === 'setup' ? 1 : -1;
+    const sx = e.clientX - (g.sx !== undefined ? g.sx : g.x0);
+    const sy = e.clientY - (g.sy !== undefined ? g.sy : g.y0);
+    // How far the finger has pulled toward the pile (or the row, in setup),
+    // and whether that pull is mostly up/down rather than along the hand.
+    // Uses the whole movement since the last card change, not the jittery
+    // instant speed, so a slightly diagonal pull still counts.
+    const pull = dir * sy;
+    const straight = Math.abs(sy) > Math.abs(sx) * 0.75;
+    if (!g.fling) {
+      // Before it pops free the card already follows the finger, with some
+      // resistance (no dead zone where nothing happens).
+      const pre = pull > 0 && straight ? Math.min(pull, FLING_START) * 0.55 : 0;
+      lifted().forEach((c) => { c.style.translate = pre ? '0px ' + dir * pre + 'px' : ''; });
+      if (pull > FLING_START && straight) {
+        g.fling = true;
+        g.fx = e.clientX; g.fy = e.clientY - dir * pre; // carried on from where it already is
+        clearTimeout(g.groupTimer);
+        lifted().forEach((c) => c.classList.add('dragging'));
+        if (dir < 0) buzz([3, 45, 4, 32, 6, 22, 8]); // rising buzz: the card dragging out against the others
+      }
+    }
+    if (g.fling) {
+      if (dir * (e.clientY - g.fy) < -FLING_START / 2) { // pushed back into the hand: back to sifting
+        g.fling = false;
+        lifted().forEach((c) => { c.classList.remove('dragging'); c.style.translate = ''; });
+        g.sy = e.clientY; g.sx = e.clientX;
+      } else {
+        const tx = e.clientX - g.fx, ty = e.clientY - g.fy;
+        lifted().forEach((c) => { c.style.translate = tx + 'px ' + ty + 'px'; }); // follows the finger
+        return;
+      }
+    }
+    // Already clearly pulling this card out? Hold on to it; small sideways
+    // wobble shouldn't switch cards. Otherwise keep sifting.
+    if (g.moved && !(pull > 10 && straight)) {
+      const i = handIndexAt(e.clientX);
+      if (i !== g.focus) {
+        lifted().forEach((c) => { c.style.translate = ''; });
+        g.focus = i; setFocus(i); armGroup(g);
+        g.sy = e.clientY; g.sx = e.clientX; // lifting counts from here
+        buzz(3); // tiny tick per card
+      }
+    }
+  }
+
+  function handUp(e) {
+    window.removeEventListener('pointermove', handMove);
+    window.removeEventListener('pointerup', handUp);
+    window.removeEventListener('pointercancel', handUp);
+    const g = gesture;
+    gesture = null;
+    renderPending = false;
+    lastGestureEnd = Date.now();
+    if (!g) return;
+    clearTimeout(g.groupTimer);
+    const el = $('myHand').children[g.focus];
+    const id = el && el.dataset.id;
+    // No tap actions in the hand: you sift, then pluck or flick the card you're on.
+    if (!id || !g.moved) { render(); return; }
+    if (g.fling && e.type === 'pointerup') {
+      if (lastView.phase === 'setup') {
+        // Dropped on your table row, or pulled down far enough: place it face-up.
+        if (overEl(myRail(), e.clientX, e.clientY, 20) || e.clientY - g.fy > SWIPE_MIN) {
+          act({ type: 'toFaceUp', cardId: id });
+          return;
+        }
+      } else if (overEl($('pile'), e.clientX, e.clientY, 0) || aimedAtPile(g.fx, g.fy, e.clientX, e.clientY)) {
+        noteFling(g);
+        playCard(id, g.group); // flies on from where the finger let go
+        return;
+      }
+    }
+    render(); // just sifting: everything settles back
+  }
+
+  function myRail() { return document.querySelector('.rail[data-p="' + ME + '"]'); }
+
+  function overEl(el, x, y, pad) {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+  }
+
+  function aimedAtPile(x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const pr = $('pile').getBoundingClientRect();
+    const px = pr.left + pr.width / 2 - x0, py = pr.top + pr.height / 2 - y0;
+    const dist = Math.hypot(dx, dy);
+    return dist >= SWIPE_MIN && (dx * px + dy * py) / (dist * Math.hypot(px, py) || 1) >= SWIPE_AIM;
+  }
+
+  function toggleSelect(id) {
+    const c = myCard(lastView, id);
+    if (selected.includes(id)) selected = selected.filter((x) => x !== id);
+    else if (selectedRank() === c.rank) selected.push(id);
+    else selected = [id];
+  }
+
+  // Play this card, plus any grouped (held) or floated cards of the same rank.
+  function playCard(id, extra) {
+    const o = myOptions(lastView);
+    if (!o.ids.includes(id)) { render(); nope(); return; }
+    const c = myCard(lastView, id);
+    let ids = [id].concat((extra || []).filter((x) => o.ids.includes(x)));
+    if (selectedRank() === c.rank) ids = ids.concat(selected);
+    ids = Array.from(new Set(ids));
+    selected = [];
+    act({ type: o.mode, cardIds: ids });
+  }
+
+  // ---------------------------------------------------- My table cards
+  // Face-up cards: in setup, tap sends one back to your hand. When you're
+  // playing from the table: tap floats, swipe toward the pile plays.
+  function hookTableCard(el, c, v) {
+    if (v.phase === 'setup') {
+      if (v.players[ME].ready) return;
+    } else {
+      const o = myOptions(v);
+      if (o.zone !== 'faceUp') return;
+      if (!o.ids.includes(c.id)) { if (o.mode === 'play') el.classList.add('dim'); return; }
+      el.classList.add(selected.includes(c.id) ? 'selected' : o.mode === 'slip' ? 'slippable' : 'playable');
+    }
+    grabbable(el, c.id, 'faceUp');
+  }
+
+  // Face-up or face-down table card: follows the finger; let go on / flicked
+  // at the pile to play (face-down = flip it). A plain tap also works.
+  function grabbable(el, id, kind) {
+    el.classList.add('swipeable');
+    el.onpointerdown = (e) => {
+      if (e.button || revealBusy) return;
+      e.preventDefault();
+      gesture = { kind, el, id, x0: e.clientX, y0: e.clientY, moved: false };
+      window.addEventListener('pointermove', tableMove);
+      window.addEventListener('pointerup', tableUp);
+      window.addEventListener('pointercancel', tableUp);
+    };
+  }
+
+  function tableMove(e) {
+    const g = gesture;
+    if (!g) return;
+    track(g, e);
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (!g.moved && Math.hypot(dx, dy) > TAP_SLOP) { g.moved = true; g.el.classList.add('dragging'); }
+    if (g.moved) g.el.style.translate = dx + 'px ' + dy + 'px';
+  }
+
+  function tableUp(e) {
+    window.removeEventListener('pointermove', tableMove);
+    window.removeEventListener('pointerup', tableUp);
+    window.removeEventListener('pointercancel', tableUp);
+    const g = gesture;
+    gesture = null;
+    renderPending = false;
+    lastGestureEnd = Date.now();
+    if (!g) return;
+    if (lastView.phase === 'setup') {
+      // Tap, or drag it back up toward your hand: take it back.
+      if (!g.moved || (e.type === 'pointerup' && g.y0 - e.clientY > SWIPE_MIN)) { act({ type: 'toHand', cardId: g.id }); return; }
+      render();
+      return;
+    }
+    const atPile = e.type === 'pointerup' && g.moved &&
+      (overEl($('pile'), e.clientX, e.clientY, 0) || aimedAtPile(g.x0, g.y0, e.clientX, e.clientY));
+    if (g.kind === 'hidden') {
+      if (!g.moved || atPile) { if (atPile) noteFling(g); act({ type: 'flip', cardId: g.id }); return; }
+      render();
+      return;
+    }
+    if (!g.moved) { toggleSelect(g.id); render(); return; }
+    if (atPile) { noteFling(g); playCard(g.id); return; }
+    render();
+  }
+
+  // ---------------------------------------------------------------- Selection
+  // What I can play right now: my turn's playable cards, or slip-in cards.
+  function myOptions(v) {
+    const none = { ids: [], zone: null, mode: null };
+    if (!v || v.phase !== 'play') return none;
+    if (v.turn === ME) {
+      return v.playable.zone === 'hidden' ? none : { ids: v.playable.ids, zone: v.playable.zone, mode: 'play' };
+    }
+    if (v.slip.ids.length) return { ids: v.slip.ids, zone: v.slip.zone, mode: 'slip' };
+    return none;
+  }
+
+  function myCard(v, id) {
+    const me = v.players[ME];
+    return me.hand.find((c) => c.id === id) || me.faceUp.find((c) => c.id === id);
+  }
+
+  function selectedRank() {
+    const c = selected.length && lastView ? myCard(lastView, selected[0]) : null;
+    return c ? c.rank : null;
+  }
+
+  // Drop floated cards that can't be played any more.
+  function cleanSelection(v) {
+    const o = myOptions(v);
+    const first = selected.length ? myCard(v, selected[0]) : null;
+    selected = selected.filter((id) => {
+      const c = o.ids.includes(id) && myCard(v, id);
+      return c && first && c.rank === first.rank;
+    });
+  }
+
+  // ---------------------------------------------------------------- Input
+  function act(a) {
+    if (revealBusy) return;
+    if (net && net.mode === 'guest') {
+      // shown straight away; the host puts it in the shared move list and we check it comes back
+      const r = Engine.apply(S, ME, a);
+      render();
+      if (!r.ok) { nope(); return; }
+      net.mine.push(moveKey(ME, a));
+      Net.post(net.base + '/inbox', { id: Net.myId, p: ME, a }).catch(netTrouble);
+      return;
+    }
+    const r = hostApply(ME, a);
+    render();
+    if (!r.ok) { nope(); return; }
+    scheduleBot();
+  }
+
+  // No text: a "can't do that" is a little shake of the pile.
+  function nope() {
+    const p = $('pile');
+    p.classList.remove('nope');
+    void p.offsetWidth;
+    p.classList.add('nope');
+  }
+
+  // ---------------------------------------------------------------- Bots
+  // A new turn waits TURN_GAP before its first move (that's when the previous
+  // player can slip cards in); moves within a turn wait BOT_DELAY.
+  function scheduleBot() {
+    clearTimeout(botTimer);
+    if (net && net.mode === 'guest') return; // online, the host's phone runs the bots (their moves arrive in the list)
+    if (revealBusy || S.phase !== 'play') return;
+    if (S.mustPickUp) {
+      // A flipped face-down card lost: it sits on the pile a moment (as if
+      // nobody's sure yet), then whoever flipped it takes the lot — me too.
+      botTimer = setTimeout(() => { hostApply(S.turn, { type: 'pickUp' }); render(); scheduleBot(); }, FLIP_HOLD);
+      return;
+    }
+    if (!S.players[S.turn].isBot) return;
+    let key = 0;
+    for (const e of S.events) if (e.t === 'turn') key = e.seq;
+    const newTurn = key !== lastTurnSeq;
+    lastTurnSeq = key;
+    botTimer = setTimeout(() => {
+      const p = S.turn;
+      const a = Engine.botAction(S, p);
+      if (a) hostApply(p, a);
+      render();
+      scheduleBot();
+    }, Math.max(newTurn ? T.TURN_GAP : T.BOT_DELAY, burnClearAt - Date.now() + 120)); // after a burn, wait for it to clear
+  }
+
+  // ---------------------------------------------------------- Opening: deal
+  // The deck plops into the middle of the table and deals from there: the 3
+  // face-down cards one per player per cycle, then the 6 hand cards the same
+  // way. Then the deck slides up to its spot.
+  const INTRO_LAYERS = DECK_LAYERS;
+  const DEAL_BREAK = 700; // ms pause between the face-down cards and the hand cards
+  function addLayer(s, k) {
+    const c = cardEl(null);
+    c.style.transform = deckLayerTf(k); // same messy layers as the real deck, so the swap doesn't jump
+    s.appendChild(c);
+    return c;
+  }
+  function makeStack(from, count) {
+    const s = document.createElement('div');
+    s.className = 'istack';
+    for (let k = from; k < from + count; k++) addLayer(s, k);
+    $('intro').appendChild(s);
+    return s;
+  }
+  // Shadow hands in the opening: slide in from the player's edge holding all 6,
+  // then (bots) give back one card at a time as they lay out their face-ups.
+  const SHADOW_PULL = 170; // ms between each card leaving a shadow hand
+  const shadowSlide = () => $('table').clientWidth * 0.7; // how far off the edge a shadow starts
+  function shadowIn(p) {
+    if (p === ME) return; // no shadow for my own hand
+    const sh = document.querySelector('.rail[data-p="' + p + '"] .shadowHand');
+    if (!sh) return;
+    sh.innerHTML = ''; shadowFan(sh, Engine.START_HAND); // holds all 6 for now
+    sh.style.visibility = 'visible';
+    // their edge is "down" (+Y) inside their rail
+    sh.animate([{ translate: '0 ' + shadowSlide() + 'px' }, { translate: '0 0' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
+  async function playIntro() {
+    revealBusy = true;
+    const t = $('table');
+    $('intro').innerHTML = '';
+    t.classList.add('dealIntro');
+    render(); // everything's in place, just not shown yet
+    $('deck').style.visibility = 'hidden';
+    const n = S.players.length;
+
+    // 1. The deck is just there in the middle of the table; a short beat, then the deal.
+    const C = makeStack(0, INTRO_LAYERS);
+    await sleep(450);
+
+    // 2. Deal: face-downs one per player per cycle, then the six hand cards.
+    const deckSpot = centerOf(C);
+    const gap = T.DEAL_STAGGER;
+    const order = (p) => (p - ME - 1 + n) % n; // starts left of you, you last
+    const at = (round, p, phase) => (phase * Engine.TABLE_CARDS * n + round * n + order(p)) * gap + (phase ? DEAL_BREAK : 0);
+    let dealt = 0;
+    const takeOne = () => { // the deck gets thinner as it goes
+      dealt++;
+      const want = Math.min(Math.ceil((S.deck.length + 9 * n - dealt) / 4), INTRO_LAYERS);
+      while (C.children.length > Math.max(1, want)) C.lastElementChild.remove();
+    };
+    const dealTo = (el, d) => {
+      setTimeout(() => { el.style.visibility = 'visible'; takeOne(); }, d);
+      flyFrom(el, deckSpot, d);
+    };
+    let end = 0;
+    S.players.forEach((pl, p) => {
+      const rail = document.querySelector('.rail[data-p="' + p + '"]');
+      rail.querySelectorAll('.slot').forEach((slot, r) => {
+        const back = slot.querySelector('.card.back');
+        if (back) { dealTo(back, at(r, p, 0)); end = Math.max(end, at(r, p, 0)); }
+      });
+      for (let r = 0; r < Engine.START_HAND; r++) {
+        const d = at(r, p, 1);
+        end = Math.max(end, d);
+        // everyone's hand cards (mine too) go off past their edge, face down
+        setTimeout(() => { takeOne(); ghost(deckSpot, offscreenSpot(p), 0); }, d);
+      }
+      // once their 6th card lands, their hand's shadow slides in from their edge
+      setTimeout(() => shadowIn(p), at(Engine.START_HAND - 1, p, 1) + T.MOVE_MS);
+    });
+    await sleep(end + T.MOVE_MS + 100);
+
+    // My 6 come back on from the bottom one at a time, quickly, each into its
+    // spot in the fan (same as picking up the pile).
+    const tb = t.getBoundingClientRect();
+    const mine = Array.from($('myHand').children);
+    mine.forEach((el, i) => {
+      const from = { x: tb.left + tb.width * (0.5 + (Math.random() * 2 - 1) * 0.15),
+                     y: tb.bottom + el.offsetHeight * 0.9, w: el.offsetWidth, a: Math.random() * 30 - 15 };
+      setTimeout(() => { el.style.visibility = 'visible'; }, i * 70);
+      flyFrom(el, from, i * 70, 260);
+    });
+    await sleep(mine.length * 70 + 260);
+
+    // 3. The leftover deck slides up to its spot, turning sideways.
+    C.classList.add('toDeck');
+    C.style.translate = '0px -33cqh'; // from the middle (50cqh) up to the deck spot (17cqh)
+    C.style.rotate = '90deg';
+    await sleep(680);
+
+    // The real deck takes over; bots pull their face-up picks out of their hands
+    // (the shadow loses a card at a time), then lay them out.
+    $('deck').style.visibility = '';
+    $('intro').innerHTML = '';
+    let pulls = 0;
+    S.players.forEach((pl, p) => {
+      if (p === ME) return;
+      const sh = document.querySelector('.rail[data-p="' + p + '"] .shadowHand');
+      if (!sh) return;
+      let left = sh.children.length;
+      for (let k = 0; left > pl.hand.length; k++, left--) {
+        const count = left - 1, d = k * SHADOW_PULL;
+        setTimeout(() => {
+          const c = sh.children[count];
+          if (!c) return;
+          const out = c.animate([{ translate: '0 0' }, { translate: '0 ' + shadowSlide() + 'px' }],
+            { duration: 260, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+          out.onfinish = () => c.remove();
+          fanSpread(sh, count, shadowSpread(count), 9); // the rest close up
+        }, d);
+        pulls = Math.max(pulls, d + 260);
+      }
+    });
+    await sleep(pulls);
+    let b = 0;
+    document.querySelectorAll('.rail').forEach((rail) => {
+      const p = +rail.dataset.p;
+      if (p === ME) return;
+      rail.querySelectorAll('.slot .card.up').forEach((el) => {
+        el.style.visibility = 'visible';
+        flyFrom(el, offscreenSpot(p), b++ * 90, undefined, true);
+      });
+    });
+    t.classList.remove('dealIntro');
+    await sleep(T.MOVE_MS + b * 90);
+    revealBusy = false;
+    render();
+    flushNet(); // moves that arrived while the deal played
+  }
+
+  // ---------------------------------------------------------- Table style (theme)
+  // Four rooms, all drawn in style.css; this just picks one. The top-left
+  // swatch steps to the next room. Saved in this browser.
+  const THEMES = ['neon', 'dive', 'vegas', 'backroom', 'xmas'];
+  // String lights: bulbs sit just off the top and bottom edges, so only their
+  // little light pools show. Each bulb is drawn twice: on the table (#feltLight)
+  // and, fainter, over the cards (#roomLight), so cards under a bulb pick up its colour.
+  // Steady light, no twinkle.
+  // Rooms with string lights have no lamp overhead: the bulbs are the only light (moody).
+  const BULBS = {
+    // dive bar: very warm (amber-ish) white, one string down each side
+    dive: { cols: ['255,176,88', '255,162,72', '255,190,106', '255,170,82'], pattern: 'sides' },
+    // Christmas: red, green, gold, blue, same big bulbs down each side
+    // vintage C9 bulbs (from the user's photo): orange, green, red, blue, amber-yellow
+    // (before: 255,40,55 / 40,230,100 / 255,190,40 / 70,140,255)
+    xmas: { cols: ['255,105,20', '30,210,110', '235,35,30', '35,80,255', '255,185,40'], pattern: 'sides', bright: 1.8 },
+  };
+  function bulbSpots(pattern, cols) {
+    const spots = [];
+    if (pattern === 'around') {
+      [[10, 2], [35, 0], [65, 0], [90, 2], [100, 30], [100, 55], [100, 80], [90, 99], [65, 100], [35, 100],
+        [10, 99], [0, 80], [0, 55], [0, 30]].forEach(([x, y], i) =>
+        spots.push({ x, y, c: cols[i % 4], d: 1.8 + (i % 3) * 0.6, dl: (i * 0.37) % 2.2 }));
+    } else if (pattern === 'sides') {
+      // 4 big bulbs per side; the right side sits half a step lower
+      for (let i = 0; i < 4; i++) {
+        spots.push({ x: 0, y: 10 + i * 25, c: cols[i % 4] });
+        spots.push({ x: 100, y: 22 + i * 25, c: cols[(i + 2) % 4] });
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        spots.push({ x: 6 + i * 18, y: 0, c: cols[i % 4], d: 1.8 + (i % 3) * 0.6, dl: i * 0.3 });
+        spots.push({ x: 15 + i * 18, y: 100, c: cols[(i + 2) % 4], d: 2 + (i % 2) * 0.7, dl: i * 0.35 });
+      }
+    }
+    return spots;
+  }
+  // Each side's bulbs sit in one box per layer (.bulbSide, full size), so a whole
+  // string sways as one: 4 moving boxes in all, cheap on phones.
+  // 'wash' = one soft lumpy glow down each side (mockup N): soft blobs drifting around each
+  // other so the inner edge wobbles, brightest at the table edge. 'bulbs' = old round pools.
+  const STRING_LOOK = 'wash';
+  const WASH_ROWS = 10; // lumps down each side (each = 1 big drifting lump + 1 small bright one at the edge)
+  const WASH_A = 0.6;   // brightness of each lump (× the layer's strength)
+  function buildWash(cols, bright) {
+    // Spacing slider: 1 = 10 rows down each side, 2 = 5 rows (lights twice as far apart), .5 = 20 rows
+    const rows = Math.max(3, Math.round(WASH_ROWS / soft.spread));
+    const rnd = (a, b) => a + Math.random() * (b - a), step = 106 / (rows - 1);
+    for (const side of [0, 100]) {
+      // one layout per side, used by both layers so the over-the-cards copy lines up
+      const inn = side ? -1 : 1, lumps = [];
+      for (let i = 0; i < rows; i++) {
+        // colours cycle in the same order down BOTH sides; the big lumps go through every colour,
+        // and each small edge lump between them is the colour two steps on
+        const y = -3 + i * step;
+        const w = rnd(30, 46);
+        lumps.push({ x: side + inn * rnd(0, 6), y, w, h: soft.round ? w : rnd(26, 40), m: 1, c: cols[i % cols.length] });
+        lumps.push({ x: side, y: y + step / 2, w: 16, h: 16, m: 1.15, c: cols[(i + 2) % cols.length] }); // brighter right at the edge
+      }
+      for (const l of lumps) Object.assign(l, { dx: rnd(2, 6), dy: rnd(2, 6), dur: rnd(3.5, 6.5), del: -rnd(0, 6) });
+      for (const [layer, a, moving] of [['stringLight', 0.4, true], ['roomLight', 0.2, false]]) {
+        const box = document.createElement('div');
+        box.className = 'bulbSide';
+        box.dataset.side = side ? 'R' : 'L';
+        if (moving) { // the moving copy is ONE canvas per side, redrawn by washLoop (40 moving page parts flashed on redraws)
+          const cv = document.createElement('canvas');
+          cv.className = 'washCanvas';
+          cv._lumps = lumps.map((l) => ({ ...l, a: a * WASH_A * l.m * bright }));
+          box.appendChild(cv);
+          $(layer).appendChild(box);
+          continue;
+        }
+        for (const l of lumps) {
+          const b = document.createElement('div'), al = a * WASH_A * l.m * bright * soft.cards; // Light-on-cards slider
+          b.className = 'lump' + (moving ? '' : ' still');
+          // big lumps grow with the Reach slider (--reach); the speed slider (--ws) scales every lump's wobble time
+          const sz = (v) => (l.m === 1 ? 'calc(' + v + 'cqw * var(--reach, 1))' : v + 'cqw');
+          b.style.cssText = 'left:' + l.x + '%;top:' + l.y + '%;width:' + sz(l.w) + ';height:' + sz(l.h) + ';--c:' + l.c + ';--a:' + al +
+            ';--dx:' + l.dx + 'cqw;--dy:' + l.dy + 'cqw;--dur:' + l.dur + 's;animation-delay:' + l.del + 's';
+          if (DISSOLVE) b.style.setProperty('--lumpImg', lumpImg(l.c, al));
+          box.appendChild(b);
+        }
+        $(layer).appendChild(box);
+      }
+    }
+  }
+  // Draws the moving glow: each lump drifts and breathes like the CSS 'drift' keyframes
+  // (0 / 25 / 50 / 75 %), eased per leg. ~30 fps, only while a string-light room is showing.
+  const DRIFT = [[0, 0, 1], [1, -1, 1.12], [-0.6, 1, 0.9], [0.4, 0.7, 1.06], [0, 0, 1]];
+  let washLast = 0;
+  function washLoop(now) {
+    requestAnimationFrame(washLoop);
+    const cvs = document.querySelectorAll('.washCanvas');
+    if (!cvs.length || document.hidden || now - washLast < 33) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    washLast = now;
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight, u = W / 100; // u = 1cqw in px
+    const core = Math.max(0, 0.4 - soft.bulb * 0.03);
+    const pad = Math.round(4 * u), CW = W + 2 * pad, CH = H + 2 * pad; // matches .washCanvas's 4cqw overhang
+    for (const cv of cvs) {
+      if (cv.width !== CW || cv.height !== CH) { cv.width = CW; cv.height = CH; }
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, CW, CH);
+      for (const l of cv._lumps) {
+        if (!l.g || l.gk !== core) { // unit-circle gradient, made once per lump (and when the softness slider moves)
+          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          g.addColorStop(0, 'rgba(' + l.c + ',' + l.a + ')'); g.addColorStop(core, 'rgba(' + l.c + ',' + l.a + ')');
+          g.addColorStop(0.45, 'rgba(' + l.c + ',' + l.a * 0.6 + ')'); g.addColorStop(1, 'rgba(' + l.c + ',0)');
+          l.g = g; l.gk = core;
+        }
+        let ox = 0, oy = 0, s = 1;
+        if (!still) {
+          const p = ((((now / 1000 - l.del) * soft.wob) / l.dur) % 1 + 1) % 1, seg = Math.min(3, Math.floor(p * 4));
+          const f = p * 4 - seg, e = f * f * (3 - 2 * f), A = DRIFT[seg], B = DRIFT[seg + 1];
+          ox = (A[0] + (B[0] - A[0]) * e) * l.dx * u; oy = (A[1] + (B[1] - A[1]) * e) * l.dy * u; s = A[2] + (B[2] - A[2]) * e;
+        }
+        const r = l.m === 1 ? soft.reach : 1;
+        ctx.setTransform((l.w * u * r * s) / 2, 0, 0, (l.h * u * r * s) / 2, pad + (l.x / 100) * W + ox, pad + (l.y / 100) * H + oy);
+        ctx.fillStyle = l.g;
+        ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+  requestAnimationFrame(washLoop);
+  // Grainy lump: the same soft glow, but its fade is a scatter of sharp pixels (drawn once, reused).
+  const lumpPics = new Map();
+  function lumpImg(c, a) {
+    const s = Math.round($('table').clientWidth * 0.4), key = c + '|' + a + '|' + s + '|' + soft.bulb;
+    if (lumpPics.has(key)) return lumpPics.get(key);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = s;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s), d = img.data, r = s / 2;
+    const [cr, cg, cb] = c.split(',').map(Number), core = 0.19;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const dd = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r + (Math.random() * 2 - 1) * bulbSpray() * 1.5 / r;
+      const al = dd < core ? a : dd < 0.45 ? a * (1 - 0.4 * (dd - core) / (0.45 - core)) : dd < 1 ? a * 0.6 * (1 - (dd - 0.45) / 0.55) : 0;
+      if (al <= 0) continue;
+      const k = (y * s + x) * 4;
+      d[k] = cr; d[k + 1] = cg; d[k + 2] = cb; d[k + 3] = al * 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const url = 'url(' + cv.toDataURL('image/png') + ')';
+    lumpPics.set(key, url);
+    return url;
+  }
+  function buildBulbs(theme) {
+    document.querySelectorAll('.bulbSide').forEach((b) => b.remove());
+    const set = BULBS[theme];
+    if (!set) return;
+    const spots = bulbSpots(set.pattern, set.cols);
+    if (STRING_LOOK === 'wash') return buildWash(set.cols, set.bright || 1);
+    for (const [layer, a] of [['stringLight', 0.4], ['roomLight', 0.2]]) {
+      for (const side of [0, 100]) {
+        const box = document.createElement('div');
+        box.className = 'bulbSide';
+        box.dataset.side = side ? 'R' : 'L';
+        for (const s of spots) {
+          if (s.x !== side) continue;
+          const b = document.createElement('div');
+          b.className = 'bulb';
+          b.style.cssText = 'left:' + s.x + '%;top:' + s.y + '%;--c:' + s.c + ';--a:' + a;
+          if (DISSOLVE) b.style.setProperty('--bulbImg', bulbImg(s.c, a));
+          box.appendChild(b);
+        }
+        $(layer).appendChild(box);
+      }
+    }
+  }
+
+  // Wind: now and then a gust from the left or right (random). The string it
+  // reaches first swings first, the other a moment later, same way. Each swing
+  // is a small sway that overshoots back and settles, like a hanging bulb.
+  const SWAY = 0.018;       // how far a string swings, as a share of table width
+  const GUST_GAP = [4000, 10000]; // ms between gusts
+  function gust() {
+    setTimeout(gust, GUST_GAP[0] + Math.random() * (GUST_GAP[1] - GUST_GAP[0]));
+    if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const boxes = document.querySelectorAll('.bulbSide');
+    if (!boxes.length) return;
+    const dir = Math.random() < 0.5 ? 1 : -1;  // +1 = wind blowing left → right
+    const first = dir > 0 ? 'L' : 'R';         // the side the wind reaches first
+    const A = $('table').clientWidth * SWAY * (0.75 + Math.random() * 0.5);
+    const lag = 160 + Math.random() * 120;
+    boxes.forEach((box) => {
+      const late = box.dataset.side !== first;
+      const a = A * dir * (late ? 0.85 : 1);
+      // each leg eases in and out, like a pendulum slowing at the end of each swing
+      const at = (k, y, offset) => ({ translate: a * k + 'px ' + Math.abs(a) * y + 'px', offset, easing: 'ease-in-out' });
+      box.animate([
+        at(0, 0, 0), at(1, 0.15, 0.22), at(-0.5, 0.05, 0.48), at(0.25, 0.03, 0.68), at(-0.1, 0, 0.85), at(0, 0, 1),
+      ], { duration: 3400, delay: late ? lag : 0 });
+    });
+  }
+  setTimeout(gust, 2500);
+  // ---- Dissolve light edges: each light's steps end in a spray of sharp pixels
+  // (like the card-back art) instead of a smooth line. Drawn ONCE per room / screen
+  // size into a picture, so it costs nothing while playing. false = old smooth CSS lights.
+  // On/off from the "Grainy edges" button in the softness panel (saved in this browser).
+  const DISSOLVE = false; // user chose no grain (code kept; true = grainy lights)
+  try { localStorage.removeItem('champaign.grainy'); } catch (e) { /* ignore */ } // old grain button setting
+  // Edge softness from the sliders (trial): soft CSS edges, or how far the grain sprays.
+  const SOFT_DEF = { bulb: 7, table: 1.5, round: false, wob: 1, reach: 1, outline: true, spread: 1, cards: 1, draw: 0.5 };
+  // "Save as default" checkpoint (this browser): Reset goes back to it instead of the built-in values.
+  let softSaved = null;
+  try { softSaved = JSON.parse(localStorage.getItem('champaign.softSaved')); } catch (e) { /* ignore */ }
+  const softBase = () => ({ ...SOFT_DEF, ...(softSaved || {}) });
+  let soft = softBase();
+  try { Object.assign(soft, JSON.parse(localStorage.getItem('champaign.soft')) || {}); } catch (e) { /* ignore */ }
+  const tableSpray = () => soft.table * 32 / 3; // px an edge scatters: 1.5 → 16
+  const bulbSpray = () => soft.bulb * 1.37;     // 7 → ~9.6
+  // Same lights as the CSS gradients: centre (cx, cy) and radii (rx, ry) as a share of the
+  // table size; steps = [edge, alpha] from the middle out (a fall-off starts at alpha 0).
+  const pool = (c, cx, cy, rx, ry, steps) => ({ c: c.split(',').map(Number), cx, cy, rx, ry, steps });
+  const lamp = (c, a) => pool(c, 0.5, 0.5, 0.95, 0.52, [[0.45, a[0]], [0.7, a[1]], [1, a[2]]]);
+  const falloff = (c, a1, a2) => pool(c, 0.5, 0.5, 0.95, 0.52, [[1, 0], [1.15, a1], [99, a2]]);
+  const DLIGHTS = {
+    neon: {
+      floor: [pool('255,80,170', 0.5, -0.06, 1.2, 0.42, [[0.4, 0.26], [0.65, 0.16], [1, 0.07]]),
+              pool('60,230,225', 0.5, 1.08, 1.3, 0.36, [[0.4, 0.18], [0.65, 0.11], [1, 0.05]]),
+              pool('150,90,255', -0.12, 0.5, 0.6, 0.7, [[0.4, 0.16], [0.7, 0.09]])],
+      shade: [pool('60,230,225', 0.5, 1.08, 1.3, 0.36, [[0.4, 0.14], [0.65, 0.08], [1, 0.035]])],
+      light: [pool('255,80,170', 0.5, -0.06, 1.2, 0.42, [[0.4, 0.26], [0.65, 0.15], [1, 0.06]])],
+    },
+    dive: { shade: [falloff('20,6,0', 0.22, 0.4)] },
+    vegas: { shade: [falloff('0,8,4', 0.18, 0.34)], light: [lamp('255,225,150', [0.15, 0.08, 0.035])] },
+    backroom: { floor: [lamp('255,205,130', [0.14, 0.08, 0.035])], shade: [falloff('20,8,0', 0.3, 0.52)],
+                light: [lamp('255,210,140', [0.12, 0.06, 0.025])] },
+    xmas: { shade: [falloff('0,10,5', 0.2, 0.38)] },
+  };
+  function drawLights(list, W, H) {
+    const cv = document.createElement('canvas');
+    cv.className = 'dlight';
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let oa = 0, or = 0, og = 0, ob = 0;
+      for (const L of list) {
+        const rx = L.rx * W, ry = L.ry * H;
+        const dd = Math.hypot((x + 0.5 - L.cx * W) / rx, (y + 0.5 - L.cy * H) / ry) +
+                   (Math.random() * 2 - 1) * tableSpray() / Math.min(rx, ry); // the spray
+        let a = 0;
+        for (const [edge, al] of L.steps) if (dd < edge) { a = al; break; }
+        if (!a) continue;
+        const na = a + oa * (1 - a); // this light laid over the ones before it
+        or = (L.c[0] * a + or * oa * (1 - a)) / na;
+        og = (L.c[1] * a + og * oa * (1 - a)) / na;
+        ob = (L.c[2] * a + ob * oa * (1 - a)) / na;
+        oa = na;
+      }
+      const k = (y * W + x) * 4;
+      d[k] = or; d[k + 1] = og; d[k + 2] = ob; d[k + 3] = oa * 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  }
+  function buildDLights(theme) {
+    document.documentElement.classList.toggle('dissolve', DISSOLVE);
+    document.querySelectorAll('.dlight').forEach((c) => c.remove());
+    if (!DISSOLVE) return;
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight, set = DLIGHTS[theme] || {};
+    for (const [key, id] of [['floor', 'feltLight'], ['shade', 'roomShade'], ['light', 'roomLight']]) {
+      if (set[key]) $(id).prepend(drawLights(set[key], W, H)); // under the bulbs in #feltLight
+    }
+  }
+  // One sprayed circle per bulb colour/strength, made once and reused.
+  const bulbPics = new Map();
+  function bulbImg(c, a) {
+    const s = Math.round($('table').clientWidth * 0.46), key = c + '|' + a + '|' + s + '|' + soft.bulb;
+    if (bulbPics.has(key)) return bulbPics.get(key);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = s;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s), d = img.data, r = s / 2;
+    const [cr, cg, cb] = c.split(',').map(Number);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const dd = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r + (Math.random() * 2 - 1) * bulbSpray() / r;
+      if (dd >= 0.87) continue;
+      const k = (y * s + x) * 4;
+      d[k] = cr; d[k + 1] = cg; d[k + 2] = cb; d[k + 3] = a * 0.6 * 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const url = 'url(' + cv.toDataURL('image/png') + ')';
+    bulbPics.set(key, url);
+    return url;
+  }
+  let relightTimer = 0;
+  window.addEventListener('resize', () => { // screen size changed: redraw the lights to fit
+    clearTimeout(relightTimer);
+    relightTimer = setTimeout(() => { const th = document.documentElement.dataset.theme; buildDLights(th); buildBulbs(th); }, 250);
+  });
+
+  function setTheme(name) {
+    if (!THEMES.includes(name)) name = THEMES[0];
+    const moved = document.documentElement.dataset.theme !== name;
+    document.documentElement.dataset.theme = name;
+    if (moved) etchClear(); // carvings stay in the room they were made in
+    buildDLights(name);
+    buildBulbs(name);
+    try { localStorage.setItem('champaign.theme', name); } catch (e) { /* ignore */ }
+  }
+  try { setTheme(localStorage.getItem('champaign.theme')); } catch (e) { setTheme(THEMES[0]); }
+  try { localStorage.removeItem('champaign.felt'); } catch (e) { /* ignore */ } // old colour-dot choice
+  $('themeBtn').onclick = () => {
+    const i = THEMES.indexOf(document.documentElement.dataset.theme);
+    setTheme(THEMES[(i + 1) % THEMES.length]);
+  };
+  try { localStorage.removeItem('champaign.twinkle'); } catch (e) { /* ignore */ } // old twinkle setting
+
+  // ---- Light-softness sliders (trial): tune, then lock the numbers into style.css (--bs, --ts)
+  // and delete this block + #softBtn/#softPanel. Saved in this browser.
+  let regrainTimer = 0;
+  function regrain() { // grainy lights are pictures: redraw them a moment after the slider stops
+    clearTimeout(regrainTimer);
+    regrainTimer = setTimeout(() => { const th = document.documentElement.dataset.theme; buildDLights(th); buildBulbs(th); }, 200);
+  }
+  function applySoft() {
+    $('softRound').textContent = 'Blobs: ' + (soft.round ? 'Round' : 'Oval');
+    $('softOutline').textContent = 'Card outline: ' + (soft.outline ? 'On' : 'Off');
+    document.documentElement.classList.toggle('noOutline', !soft.outline);
+    const r = document.documentElement.style;
+    r.setProperty('--bs', soft.bulb + '%'); r.setProperty('--ts', soft.table + '%');
+    r.setProperty('--ws', soft.wob); r.setProperty('--reach', soft.reach);
+    drawSmooth = soft.draw;
+    for (const [id, k] of [['softBulb', 'bulb'], ['softTable', 'table'], ['softWob', 'wob'], ['softReach', 'reach'], ['softSpread', 'spread'], ['softCards', 'cards'], ['softDraw', 'draw']]) {
+      $(id).value = soft[k]; $(id + 'Val').textContent = soft[k];
+    }
+    try { localStorage.setItem('champaign.soft', JSON.stringify(soft)); } catch (e) { /* ignore */ }
+  }
+  $('softBulb').oninput = (e) => { soft.bulb = +e.target.value; applySoft(); if (DISSOLVE) regrain(); };
+  $('softTable').oninput = (e) => { soft.table = +e.target.value; applySoft(); if (DISSOLVE) regrain(); };
+  $('softReset').onclick = () => { soft = softBase(); applySoft(); regrain(); };
+  $('softSave').onclick = () => {
+    softSaved = { ...soft };
+    try { localStorage.setItem('champaign.softSaved', JSON.stringify(softSaved)); } catch (e) { /* ignore */ }
+    $('softSave').textContent = 'Saved ✓';
+    setTimeout(() => { $('softSave').textContent = 'Save as default'; }, 1500);
+  };
+  $('softRound').onclick = () => { soft.round = !soft.round; applySoft(); regrain(); };
+  $('softOutline').onclick = () => { soft.outline = !soft.outline; applySoft(); };
+  $('softWob').oninput = (e) => { soft.wob = +e.target.value; applySoft(); };
+  $('softReach').oninput = (e) => { soft.reach = +e.target.value; applySoft(); };
+  $('softSpread').oninput = (e) => { soft.spread = +e.target.value; applySoft(); regrain(); }; // rebuilds the lights
+  $('softCards').oninput = (e) => { soft.cards = +e.target.value; applySoft(); regrain(); };   // the over-the-cards glow copy
+  $('softDraw').oninput = (e) => { soft.draw = +e.target.value; applySoft(); };
+  $('softBtn').onclick =() => { $('softPanel').hidden = !$('softPanel').hidden; };
+  applySoft();
+
+  // ---------------------------------------------------------------- Table carving
+  // Drag a finger on empty wood to carve a crude groove into the table. The groove stops
+  // at the plank gaps (each plank is its own clip box, so planks can have any width).
+  // One canvas, drawn only while carving: costs nothing while you're not carving.
+  // Wiped each new game and when the room changes. Wood rooms only (felt doesn't carve).
+  const ETCH = true;
+  const ETCH_WOOD = { neon: 30, dive: 24, xmas: 26 }; // plank width in cqw (the last 1cqw of each is the gap)
+  const ETCH_GAP = { neon: 'rgba(10,0,14,.6)', dive: 'rgba(30,12,2,.55)', xmas: 'rgba(8,3,0,.6)' }; // = each room's gap colour in style.css
+  var etchStrokes = [], etchNow = null; // var: setTheme (earlier in the file) may clear these at startup
+  function etchFit() { // canvas matches the table; redraw everything if the size changed
+    const cv = $('etch'), t = $('table');
+    if (cv.width !== t.clientWidth || cv.height !== t.clientHeight) {
+      cv.width = t.clientWidth; cv.height = t.clientHeight;
+      for (const s of etchStrokes) for (let i = 1; i < s.length; i++) etchSeg(s[i - 1], s[i]);
+    }
+    return cv.getContext('2d');
+  }
+  function etchSeg(a, b) {
+    const cv = $('etch'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 375;
+    const pitch = ETCH_WOOD[document.documentElement.dataset.theme];
+    if (!pitch) return;
+    const p = (pitch * W) / 100, gap = W / 100, m = 0; // m = how far short of each gap the cut stops (0 = right up to the edge)
+    ctx.save();
+    ctx.beginPath();
+    // planks are laid so one sits exactly in the middle (style.css): first plank starts at this offset
+    const off = ((50 - (pitch - 1) / 2) % pitch) * W / 100;
+    for (let x = off - p; x < W; x += p) ctx.rect(x + m, 0, p - gap - 2 * m, H); // the planks, minus the gaps
+    ctx.clip();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const k = (a.k + b.k) / 2, line = (dy, col, w) => {
+      ctx.strokeStyle = col; ctx.lineWidth = w * k * u;
+      ctx.beginPath(); ctx.moveTo(a.x * W, a.y * H + dy * u); ctx.lineTo(b.x * W, b.y * H + dy * u); ctx.stroke();
+    };
+    line(1.3, 'rgba(255,225,190,.16)', 2.6);  // lower lip of the cut catches the light
+    line(0, ETCH_GAP[document.documentElement.dataset.theme], 3); // the groove: same colour as the plank gaps
+    ctx.restore();
+  }
+  function etchClear() {
+    etchStrokes = []; etchNow = null;
+    const cv = $('etch'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  }
+  function etchPoint(e) { // a little wobble in place and depth, so it looks hand-carved
+    const r = $('table').getBoundingClientRect(), j = () => (Math.random() * 2 - 1) * 0.6;
+    return { x: (e.clientX - r.left + j()) / r.width, y: (e.clientY - r.top + j()) / r.height, k: 0.75 + Math.random() * 0.5 };
+  }
+  function etchMove(e) {
+    if (!etchNow) return;
+    const pt = etchPoint(e), last = etchNow[etchNow.length - 1], r = $('table').getBoundingClientRect();
+    if (Math.hypot((pt.x - last.x) * r.width, (pt.y - last.y) * r.height) < 3) return;
+    etchSeg(last, pt);
+    etchNow.push(pt);
+  }
+  function etchUp() {
+    window.removeEventListener('pointermove', etchMove);
+    window.removeEventListener('pointerup', etchUp);
+    window.removeEventListener('pointercancel', etchUp);
+    if (etchNow && etchNow.length > 1) { etchStrokes.push(etchNow); lastGestureEnd = Date.now(); } // not a "tap empty table"
+    etchNow = null;
+  }
+  $('table').addEventListener('pointerdown', (e) => {
+    if (!ETCH || e.button || revealBusy || !ETCH_WOOD[document.documentElement.dataset.theme]) return;
+    if ($('table').classList.contains('dealIntro')) return;
+    // cards, buttons and the pile (when it can be picked up) keep their own taps; the pile's big empty box is carvable
+    if (e.target.closest('.card, button, input, label, #deck, #pile.pickable, .istack, #softPanel, #netPanel, #winScreen')) return;
+    etchFit();
+    etchNow = [etchPoint(e)];
+    window.addEventListener('pointermove', etchMove);
+    window.addEventListener('pointerup', etchUp);
+    window.addEventListener('pointercancel', etchUp);
+  });
+  window.addEventListener('resize', etchFit);
+  etchFit();
+
+  // ---------------------------------------------------------------- Online play
+  // (network details: js/net.js). Every phone builds the same deck from the host's seed and
+  // plays the same numbered list of moves, which only the host writes:
+  //   host  = runs the bots, checks guests' moves, adds every move to the list
+  //   guest = shows its own move at once, sends it to the host, then plays the list as it comes;
+  //           if the list ever disagrees with what it guessed, it rebuilds the table from the list.
+  let net = null;
+  const moveKey = (p, a) => p + '|' + a.type + '|' + (a.cardId || '') + '|' + (a.cardIds || []).join(',');
+  const netDefs = (meta) => meta.players.map((p) => ({ name: p.name, isBot: !!p.isBot }));
+  function setNetStatus(text, code) {
+    const el = $('netStatus');
+    el.textContent = text;
+    if (code) { const b = document.createElement('b'); b.textContent = ' ' + code; el.appendChild(b); }
+  }
+  function netTrouble() { if (net) { $('netPanel').hidden = false; setNetStatus('Connection trouble — check your signal'); } }
+  function hostApply(p, a) {
+    const r = Engine.apply(S, p, a);
+    if (r.ok && net && net.mode === 'host' && net.base) {
+      const i = net.n++;
+      Net.put(net.base + '/log/' + i, { p, a }).catch(netTrouble);
+    }
+    return r;
+  }
+  // Play the moves waiting for us, unless the deal / reveal is still showing (then they wait for it)
+  function flushNet() {
+    if (!net || !net.base || revealBusy || !S) return;
+    let changed = false;
+    if (net.mode === 'host') {
+      for (const k of Object.keys(net.inbox).sort()) { // push keys sort in the order they were sent
+        const m = net.inbox[k];
+        delete net.inbox[k];
+        Net.del(net.base + '/inbox/' + k).catch(() => {});
+        if (net.done.has(k)) continue;
+        net.done.add(k);
+        const seat = m && net.meta.players[m.p];
+        if (!m || !m.a || !seat || seat.id !== m.id) continue; // you can only move your own seat
+        if (hostApply(m.p, m.a).ok) changed = true;
+      }
+      if (changed) { render(); scheduleBot(); }
+      return;
+    }
+    while (net.log[net.next]) {
+      const e = net.log[net.next];
+      if (net.mine.length) {
+        if (net.mine[0] === moveKey(e.p, e.a)) { net.mine.shift(); net.next++; continue; } // my own move, already shown
+        netResync();
+        return;
+      }
+      Engine.apply(S, e.p, e.a);
+      net.next++;
+      changed = true;
+    }
+    if (changed) render();
+  }
+  // My guess went wrong (someone else's move got in first): rebuild the table from the list.
+  function netResync() {
+    S = Engine.newGame(netDefs(net.meta), Net.seededRng(net.meta.seed));
+    for (let i = 0; i < net.next; i++) Engine.apply(S, net.log[i].p, net.log[i].a);
+    net.mine = [];
+    seenSeq = S.eventSeq; // jump straight there, no replayed animations
+    selected = [];
+    render();
+    flushNet();
+  }
+  // Keep a live copy of a keyed list (log or inbox) from the database
+  function netMirror(path, into) {
+    return Net.listen(path, (p, data) => {
+      if (p === '/') { if (data) for (const [k, v] of Object.entries(data)) if (v) into[k] = v; }
+      else { const k = p.slice(1); if (data && !k.includes('/')) into[k] = data; }
+      flushNet();
+    }, (ok) => { if (!ok) setNetStatus('Reconnecting…'); else if (net && net.base) setNetStatus('Connected', net.code); });
+  }
+  function myName() {
+    const n = ($('netName').value || '').trim().slice(0, 12) || 'Player';
+    try { localStorage.setItem('champaign.netName', n); } catch (e) { /* ignore */ }
+    return n;
+  }
+  function showLobby() {
+    const hosting = net && net.mode === 'host';
+    $('netBtn').classList.toggle('on', !!net);
+    $('netStart1').hidden = !!net;
+    $('netLeaveBtn').hidden = !net;
+    $('netGoBtn').hidden = !hosting;
+    $('netGoBtn').textContent = hosting && net.round ? 'Start a new game' : 'Start game';
+    const list = $('netList');
+    list.innerHTML = '';
+    const names = !net ? [] : hosting ? net.joins.map((j) => j.name) : net.meta ? net.meta.players.map((p) => p.name) : [];
+    for (const n of names) { const li = document.createElement('li'); li.textContent = n; list.appendChild(li); }
+    if (!net) setNetStatus('');
+    else if (hosting) setNetStatus(net.round ? 'Playing. Code:' : 'Friends tap 👥 and type the code:', net.code);
+    else setNetStatus(net.round ? 'Playing in game' : 'Joined. Waiting for the host to start…', net.round ? net.code : '');
+  }
+  function netLeave(quiet) {
+    if (net) { net.stops.concat(net.lobbyStops).forEach((f) => f()); }
+    net = null;
+    ME = 0;
+    showLobby();
+    if (!quiet) newGame();
+  }
+  async function hostGame() {
+    netLeave(true);
+    const name = myName();
+    setNetStatus('Making a game…');
+    try {
+      let code;
+      for (let k = 0; k < 5; k++) { code = Net.newCode(); if (!(await Net.get('games/' + code + '/meta'))) break; }
+      await Net.put('games/' + code + '/meta', { host: Net.myId, at: Net.SERVER_TIME, round: 0, players: [] });
+      net = { mode: 'host', code, round: 0, joins: [{ id: Net.myId, name }], stops: [], lobbyStops: [] };
+      net.lobbyStops.push(Net.listen('games/' + code + '/joins', (p, data) => {
+        if (!net) return;
+        const add = (j) => {
+          if (j && j.id && !net.joins.some((x) => x.id === String(j.id)) && net.joins.length < Engine.MAX_PLAYERS) {
+            net.joins.push({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) });
+          }
+        };
+        if (p === '/') { if (data) Object.values(data).forEach(add); } else if (!p.slice(1).includes('/')) add(data);
+        showLobby();
+      }));
+      showLobby();
+    } catch (e) { setNetStatus("Can't reach the server — check your signal"); }
+  }
+  // Host: deal a new game to everyone who's joined (bots fill up to 4 seats)
+  async function hostStartRound() {
+    if (!net || net.mode !== 'host') return;
+    const players = net.joins.slice(0, Engine.MAX_PLAYERS).map((j) => ({ id: j.id, name: j.name }));
+    for (let b = 1; players.length < 4; b++) players.push({ id: 'bot' + b, name: 'Bot ' + b, isBot: true });
+    const meta = { host: Net.myId, at: Net.SERVER_TIME, round: (net.round || 0) + 1,
+                   seed: Math.floor(Math.random() * 2147483647), players };
+    try { await Net.put('games/' + net.code + '/meta', meta); } catch (e) { netTrouble(); return; }
+    startRound(meta);
+  }
+  async function joinGame() {
+    const code = $('netCode').value.trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code)) { setNetStatus('Type the 4-letter code'); return; }
+    netLeave(true);
+    setNetStatus('Joining…');
+    let meta;
+    try { meta = await Net.get('games/' + code + '/meta'); } catch (e) { setNetStatus("Can't reach the server — check your signal"); return; }
+    if (!meta) { setNetStatus('No game with code ' + code); return; }
+    net = { mode: 'guest', code, round: 0, stops: [], lobbyStops: [] };
+    try { await Net.put('games/' + code + '/joins/' + Net.myId, { id: Net.myId, name: myName() }); } catch (e) { netTrouble(); return; }
+    const onMeta = (m) => {
+      if (net && net.mode === 'guest' && m && m.round > net.round && m.players && m.players.some((p) => p.id === Net.myId)) startRound(m);
+    };
+    net.lobbyStops.push(Net.listen('games/' + code + '/meta', (p, data) => {
+      if (p === '/') onMeta(data);
+      else Net.get('games/' + code + '/meta').then(onMeta).catch(() => {});
+    }));
+    showLobby();
+  }
+  // A new round: same seed + same players list on every phone -> the same deal everywhere
+  function startRound(meta) {
+    if (revealBusy) { setTimeout(() => startRound(meta), 300); return; } // let the current deal/reveal finish
+    net.stops.forEach((f) => f());
+    net.stops = [];
+    net.meta = meta;
+    net.round = meta.round;
+    net.base = 'games/' + net.code + '/r' + meta.round;
+    net.log = {}; net.next = 0; net.n = 0; net.inbox = {}; net.done = new Set(); net.mine = [];
+    ME = Math.max(0, meta.players.findIndex((p) => p.id === Net.myId));
+    $('netPanel').hidden = true;
+    showLobby();
+    newGame(netDefs(meta), Net.seededRng(meta.seed));
+    net.stops.push(netMirror(net.base + (net.mode === 'host' ? '/inbox' : '/log'), net.mode === 'host' ? net.inbox : net.log));
+  }
+  try { $('netName').value = localStorage.getItem('champaign.netName') || ''; } catch (e) { /* ignore */ }
+  $('netBtn').onclick = () => { $('netPanel').hidden = !$('netPanel').hidden; showLobby(); };
+  $('netHostBtn').onclick = hostGame;
+  $('netJoinBtn').onclick = joinGame;
+  $('netGoBtn').onclick = hostStartRound;
+  $('netLeaveBtn').onclick = () => netLeave(false);
+
+  // ---------------------------------------------------------------- Start
+  function newGame(defs, rng) {
+    etchClear(); // a fresh table every game
+    clearTimeout(botTimer);
+    if (revealBusy) return; // let the reveal finish first
+    $('reveal').innerHTML = '';
+    $('fx').innerHTML = '';
+    $('tantrum').innerHTML = '';
+    $('intro').innerHTML = '';
+    $('myHand').style.visibility = '';
+    $('table').classList.remove('tantrumOn', 'zoomed', 'dealIntro');
+    $('winScreen').classList.remove('early');
+    winReady = false;
+    S = Engine.newGame(defs || PLAYERS, rng);
+    seenSeq = 0; selected = []; lastTurnSeq = 0;
+    playIntro();
+  }
+
+  // Coming back to the page (phone unlocked / tab switched): redraw, so no
+  // card is left with a blank spot where a sprite didn't repaint.
+  function refreshOnReturn() { if (!document.hidden && S && !gesture && !revealBusy) render(); }
+  document.addEventListener('visibilitychange', refreshOnReturn);
+  window.addEventListener('pageshow', refreshOnReturn);
+
+  // Tapping empty table or pressing Esc drops the floated cards.
+  document.addEventListener('click', (e) => {
+    if (!selected.length || Date.now() - lastGestureEnd < 400) return;
+    if (e.target.closest('.card, button, #deck, #pile')) return;
+    selected = []; render();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && selected.length) { selected = []; render(); }
+  });
+
+  $('btnReady').onclick = () => act({ type: 'ready' });
+  // Rematch: online, only the host deals the next game (guests just wait for it)
+  $('btnRestart').onclick = () => { if (net && net.mode === 'host') hostStartRound(); else if (!net) newGame(); };
+  window.addEventListener('resize', () => { if (S && !gesture && !revealBusy) render(); });
+
+  newGame();
+  window.__champaign = { get state() { return S; }, Engine, act, get me() { return ME; }, get net() { return net; } }; // for testing in the console
+})();
+
+</script>
