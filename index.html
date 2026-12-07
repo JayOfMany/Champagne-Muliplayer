@@ -281,8 +281,8 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 .page { position: absolute; left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 #pgMain { top: 37cqh; gap: 2.6cqh; }
 #pgRooms { top: calc(4cqh + 1.2cqw); bottom: 0; gap: 1.2cqh; } /* solo: "Pick a room" sits level with ‹ Back */
-#home:is([data-mode="host"], [data-mode="join"]) #pgRooms { top: calc(4cqh + 10cqw); }
-#home[data-mode="switch"] #pgRooms { top: calc(4cqh + 9cqw); } /* the long "Everyone pick a room · 1/2" goes under ‹ Back, not over it */ /* online card goes just under ‹ Back */
+#home:is([data-page="host"], [data-page="join"]) #pgRooms { top: calc(4cqh + 10cqw); }
+#home[data-page="switch"] #pgRooms { top: calc(4cqh + 9cqw); } /* the long "Everyone pick a room · 1/2" goes under ‹ Back, not over it */ /* online card goes just under ‹ Back */
 #home[data-mode="main"] #pgMain, #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms { pointer-events: auto; }
 /* every card waits below the screen; the showing page's cards glide up one after another */
 .page > :is(.hcard, .pick), #rooms > .hcard { transform: translateY(115cqh);
@@ -297,15 +297,18 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 #pgMain .hcard { height: 13cqh; font: 400 7.6cqw/1 var(--vegas); color: #5e1b22; }
 .hcard:active { translate: 0 .6cqw; box-shadow: 0 .5cqw 0 rgba(20,10,5,.35), 0 0 0 1px rgba(0,0,0,.5); }
 .pick { margin: .6cqh 0 0; font: 400 5cqw/1 var(--vegas); color: var(--gold); --i: .5; text-shadow: 0 .4cqw 0 rgba(40,10,10,.5); }
-/* bot difficulty (solo + host): gold words, the picked one boxed; guests and joiners don't see it */
-.botRow { display: flex; align-items: center; gap: 2cqw; font-size: 4.2cqw; --i: .7; }
-.botRow span { opacity: .75; margin-right: 1cqw; }
-.botRow button { font: inherit; color: var(--gold); background: none; border: 1.5px solid transparent; border-radius: 2cqw; padding: .8cqw 2.2cqw; cursor: pointer; }
-.botRow button.on { border-color: var(--gold); background: rgba(0,0,0,.18); }
-#home[data-mode="join"] .botRow, #home.joined .botRow { display: none; }
+/* solo: a header row — ‹ Back on the left, "Pick a room" on the right of the same line, same size,
+   a gold rule under both (like the title's rules), then the rooms */
+#home[data-page="solo"] #pgRooms { top: calc(4cqh + 2.2cqw); } /* = ‹ Back's text line (its top + padding) */
+#home[data-page="solo"] #pickText { margin: 0 0 2.4cqh; font-size: 5.4cqw; width: 88cqw; text-align: right; padding-right: 2cqw; box-sizing: border-box; /* 2cqw = ‹ Back's own side padding, mirrored */
+  padding-bottom: 2.6cqw; border-bottom: 1.5px solid #c9a45a; }
 #homeBack { position: absolute; left: 6cqw; top: calc(4cqh + 1.2cqw); z-index: 3; border: 0; background: none; padding: 1cqw 2cqw; cursor: pointer;
-  font: 400 5.4cqw/1 var(--vegas); color: var(--gold); opacity: 0; transition: opacity .3s; pointer-events: none; }
-#home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #homeBack { opacity: 1; pointer-events: auto; transition-delay: .5s; }
+  font: 400 5.4cqw/1 var(--vegas); color: var(--gold); pointer-events: none;
+  text-shadow: 0 .4cqw 0 rgba(40,10,10,.5); /* same drop shadow as "Pick a room" */
+  --i: .5; transform: translateY(115cqh); /* waits below the screen and glides in with "Pick a room" (same timing as .pick) */
+  transition: transform .4s cubic-bezier(.55,0,.85,.35) calc(var(--i) * .03s); }
+#home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #homeBack {
+  pointer-events: auto; transform: none; transition: transform .65s cubic-bezier(.2,.7,.25,1) calc(.3s + var(--i) * .07s); }
 /* the online card: name, code / join, who's in, start */
 .hcard.info { cursor: default; padding: 3cqw 5cqw 3.2cqw; font: 3.9cqw/1.3 system-ui, sans-serif; text-align: left; }
 .hcard.info[hidden] { display: none; }
@@ -316,7 +319,7 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
   background: rgba(201,164,90,.12); border: 0; border-bottom: 1.5px solid #c9a45a; border-radius: 1cqw 1cqw 0 0; outline: none; }
 .nameRow input { flex: 1; }
 .joinRow { display: flex; gap: 2.5cqw; margin-top: 2cqw; }
-#home[data-mode="host"] .joinRow, #home.joined .joinRow { display: none; }
+#home[data-page="host"] .joinRow, #home.joined .joinRow { display: none; }
 #netCode { flex: 1; text-transform: uppercase; letter-spacing: .3em; text-align: center; font-family: var(--vegas) !important; }
 .goldBtn { font: 400 4.6cqw/1 var(--vegas); padding: 1.6cqw 5cqw; border-radius: 999px; cursor: pointer;
   border: 0; background: #c9a45a; color: #3a0f14; box-shadow: 0 .7cqw 0 rgba(60,25,10,.45); }
@@ -345,7 +348,7 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 /* the last card runs off the bottom of the screen (its name + deck still show). While you drag,
    ui.js "fan out" sets each card's margin-top so the card under your finger opens up fully */
 #rooms { flex: 1; min-height: 0; container-type: size; touch-action: none;
-  --step: max(12cqw, calc((100cqh - 40cqw) / 4));
+  --step: max(12cqw, calc(100cqh / 5)); /* 5 equal strips: the last card shows the same height as the rest (it used to get 40cqw, taller) */
   display: flex; flex-direction: column; align-items: center; width: 100%; }
 #pgRooms #rooms > .hcard { transform: translateY(160cqh); } /* waiting spot: well below the screen */
 .rcard { width: 86cqw; height: 48.6cqw; flex: none; overflow: hidden; border-radius: 3.5cqw 3.5cqw 0 0;
@@ -366,10 +369,12 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 #menuBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); top: calc(1.6cqw + env(safe-area-inset-top, 0px)); /* mirrors the top player's badge */
   z-index: 65; width: 8.5cqw; height: 8.5cqw; padding: 0; border-radius: 50%; cursor: pointer; /* = the name badges' size */
   /* z 65: under the room light layers (70), like the name badges, so the room's light falls on it too */
-  border: 2px solid var(--glow); background:
-    linear-gradient(var(--glow), var(--glow)) 50% 32% / 3.8cqw 2px no-repeat,
-    linear-gradient(var(--glow), var(--glow)) 50% 50% / 3.8cqw 2px no-repeat,
-    linear-gradient(var(--glow), var(--glow)) 50% 68% / 3.8cqw 2px no-repeat, rgba(0,0,0,.55); }
+  border: none; background: /* just the 3 lines: no circle, no dark fill */
+    linear-gradient(var(--glow), var(--glow)) 50% 30% / 5cqw 2.5px no-repeat,
+    linear-gradient(var(--glow), var(--glow)) 50% 50% / 5cqw 2.5px no-repeat,
+    linear-gradient(var(--glow), var(--glow)) 50% 70% / 5cqw 2.5px no-repeat; }
+/* Casino only: its curved gold rail line sits further out, so the button tucks a touch further into the corner to sit centred inside it */
+html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); top: calc(.7cqw + env(safe-area-inset-top, 0px)); }
 /* "Leave this game?" (online only), in the room's colours like the Ready button */
 #leaveAsk { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
   padding: 5cqw; border-radius: 4cqw; text-align: center; background: rgba(0,0,0,.82); border: 2px solid var(--glow); color: var(--glow); }
@@ -469,7 +474,7 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 #table.tantrumOn #seats { z-index: 44; }
 #table.dealIntro #seats { z-index: 2; } /* dealt cards leave over the top of the deck, not from under it */
 .rail {
-  --cw: 23cqw; --gap: 4cqw; --peek: 2.6cqw; --show: 11cqw;
+  --cw: 23cqw; --gap: 4cqw; --peek: 2.6cqw; --show: var(--railShow, 12.5cqw);
   position: absolute; left: var(--ax); top: var(--ay);
   width: calc(var(--cw) * 3 + var(--gap) * 2);
   height: calc(var(--cw) * 722 / 472 + var(--peek));
@@ -485,28 +490,31 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 .rail .slot .card.grouped { transform: translateY(-22%); box-shadow: 0 0 0 3px #fff, var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
 /* Player badge (others only): first 2 letters of their name, beside their table cards near the
    edge, in the room's glow colour; filled in on their turn. Turned back upright on side seats. */
-.rail .badge { position: absolute; left: var(--badgeX, -13.5cqw); top: var(--badgeY, 0cqw); width: 8.5cqw; height: 8.5cqw; border-radius: 50%;
+.rail .badge { position: absolute; left: var(--badgeX, -13cqw); top: var(--badgeY, 3cqw); width: 8.5cqw; height: 8.5cqw; border-radius: 50%;
   display: grid; place-items: center; font: 400 4cqw/1 var(--vegas); letter-spacing: .02em;
-  background: rgba(0,0,0,.55); color: var(--glow); border: 2px solid var(--glow);
+  background: none; color: var(--tokInk); border: 2px solid var(--tokInk); /* lines only, like the ring tokens */
   rotate: calc(var(--rot) * -1); z-index: 4; pointer-events: none; }
-.rail .badge.far { left:auto; right:var(--badgeX, -13.5cqw); }
+.rail .badge.far { left:auto; right:var(--badgeX, -13cqw); }
 /* top player: centred, halfway between their cards and the (sideways) deck. In the rail's own frame
-   (turned 180°): minus = toward the middle of the table. 11.5cqw = half the sideways deck's height. */
-.rail .badge.mid { left: calc(50% - 4.25cqw); top: calc((var(--show) + 11.5cqw - var(--deckY, 22cqh)) / 2 - 4.25cqw); }
-.rail.turn .badge { background: var(--glow); color: #000; }
+   (turned 180°): minus = toward the middle of the table. 13cqw = half the sideways deck's height (11.5)
+   + the stack's thickness (~1.5), so it's centred card edge to the deck's TOP card edge. */
+.rail .badge.mid { left: calc(50% - 4.25cqw); top: calc((var(--show) + 13cqw - var(--deckY, 23.5cqh)) / 2 - 4.25cqw); }
+.rail .badge { transition: color .35s ease, border-color .35s ease; } /* the turn highlight fades over */
+html[data-theme] .rail.turn .badge { --tokInk: var(--glow); } /* lights up in the room colour, like the ring tokens */
 /* Ring tokens (trial): every player's badge, me too, placed round the pile toward their seat.
    Shown only with html.ringBadges (then the edge badges hide). --ringRX = how far out from the pile's centre (a true circle: every token the same distance). */
 .ringTok { display: none; position: absolute; width: 8.5cqw; height: 8.5cqw; margin: -4.25cqw 0 0 -4.25cqw; border-radius: 50%;
-  left: calc(50cqw + var(--ux) * var(--ringRX, 30cqw)); top: calc(var(--pileY, 50cqh) + var(--uy) * var(--ringRX, 30cqw));
+  left: calc(50cqw + var(--ux) * var(--ringRX, 25cqw)); top: calc(var(--pileY, 50cqh) + var(--uy) * var(--ringRX, 25cqw));
   place-items: center; font: 400 4cqw/1 var(--vegas); background: none; color: var(--tokInk); border: 2px solid var(--tokInk);
-  pointer-events: none; transition: color .3s ease, border-color .3s ease; }
+  pointer-events: none; transition: color .35s ease, border-color .35s ease; }
 /* lines only, in each room's own table-line colour so they read as part of the table; the room's colour on that player's turn */
 #ringLayer { position: absolute; inset: 0; pointer-events: none; }
-.ringTok { --tokInk: rgba(255,255,255,.28); }
-html[data-theme="vegas"] .ringTok { --tokInk: rgba(236,210,150,.6); }    /* like the printed casino lines */
-html[data-theme="backroom"] .ringTok { --tokInk: rgba(255,255,255,.3); } /* chalky on the felt */
-html[data-theme="dive"] .ringTok, html[data-theme="xmas"] .ringTok { --tokInk: rgba(25,12,4,.5); } /* carved into the wood */
-html[data-theme="neon"] .ringTok { --tokInk: rgba(255,255,255,.22); }
+/* --tokInk: shared by the ring tokens and the edge badges */
+.ringTok, .rail .badge { --tokInk: rgba(255,255,255,.28); }
+html[data-theme="vegas"] :is(.ringTok, .rail .badge) { --tokInk: rgba(236,210,150,.6); }    /* like the printed casino lines */
+html[data-theme="backroom"] :is(.ringTok, .rail .badge) { --tokInk: rgba(255,255,255,.3); } /* chalky on the felt */
+html[data-theme="dive"] :is(.ringTok, .rail .badge), html[data-theme="xmas"] :is(.ringTok, .rail .badge) { --tokInk: rgba(25,12,4,.5); } /* carved into the wood */
+html[data-theme="neon"] :is(.ringTok, .rail .badge) { --tokInk: rgba(255,255,255,.22); }
 html[data-theme] .ringTok.turn { --tokInk: var(--glow); } /* outranks the room colours above */
 html.ringBadges .ringTok { display: grid; }
 html.ringBadges .rail .badge { display: none; }
@@ -532,7 +540,7 @@ html.ringBadges .rail .badge { display: none; }
 /* Explicit layers (iPhone Safari can mis-order unnumbered ones while cards
    animate): deck 1 < pile 2 < my hand 3, so played cards always pass OVER the deck. */
 #deck {
-  --cw: 23cqw; --rot: var(--deckRot, 90deg); position: absolute; left: var(--deckX, 50cqw); top: var(--deckY, 22cqh); z-index: 1; /* --deck*: layout knobs (balance mockup) */
+  --cw: 23cqw; --rot: var(--deckRot, 90deg); position: absolute; left: var(--deckX, 50cqw); top: var(--deckY, 23.5cqh); z-index: 1; /* --deck*: layout knobs (balance mockup) */
   width: var(--cw); height: calc(var(--cw) * 722 / 472);
   transform: translate(-50%, -50%) rotate(var(--rot));
 }
@@ -545,7 +553,7 @@ html[data-theme="vegas"] #lines { display: block; }
 #lines { --lg: rgba(236,210,150,.6); --lg2: rgba(236,210,150,.32); }
 #lines i { position: absolute; border: 1.5px solid var(--lg); border-radius: 2cqw;
   outline: 1px solid var(--lg2); outline-offset: 1.2cqw; }
-#lines .lnDeck { left: var(--deckX, 50cqw); top: var(--deckY, 22cqh); width: 27cqw; height: calc(23cqw * 722 / 472 + 4cqw);
+#lines .lnDeck { left: var(--deckX, 50cqw); top: var(--deckY, 23.5cqh); width: 27cqw; height: calc(23cqw * 722 / 472 + 4cqw);
   transform: translate(-50%, -50%) rotate(var(--deckRot, 90deg)); }
 #lines .lnPile { left: 50cqw; top: var(--pileY, 50cqh); width: 44cqw; height: 44cqw; border-radius: 50%; transform: translate(-50%, -50%);
   outline-offset: 2cqw; }
@@ -555,7 +563,7 @@ html[data-theme="vegas"] #lines { display: block; }
 /* same box + turn as a .rail at rest, one outline round each table-card slot */
 .lnRail { position: absolute; left: var(--ax); top: var(--ay);
   width: calc(23cqw * 3 + 4cqw * 2); height: calc(23cqw * 722 / 472 + 2.6cqw);
-  transform: translate(-50%, -50%) rotate(var(--rot)) translateY(calc(50% - 11cqw)); }
+  transform: translate(-50%, -50%) rotate(var(--rot)) translateY(calc(50% - var(--railShow, 12.5cqw))); } /* matches .rail --show */
 .lnRail i { top: -1.5cqw; bottom: -1.5cqw; width: 26cqw; left: calc(var(--i) * 27cqw - 1.5cqw); }
 #deck .card { left: 0; top: 0; }
 
@@ -600,7 +608,8 @@ html[data-theme="vegas"] #lines { display: block; }
 #myHand .card.focus    { --lift: calc(21cqw * -.5); z-index: 30; }
 #myHand .card.grouped  { --lift: calc(21cqw * -.42); } /* matches lifted with the held card */
 #myHand.setup .card.focus { --lift: calc(21cqw * .3); } /* choosing face-ups: dips down toward the row */
-#myHand .card.dragging { transition: none; }
+#myHand .card.dragging { transition: none; z-index: 60; }
+#myHand .card.focus.dragging { z-index: 61; } /* the held card stays on top of the matches lifted with it (focus's z 30 used to win over dragging's 60) */
 
 /* ------------------------------------------------- Who-goes-first cards */
 #reveal { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
@@ -725,7 +734,6 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
           </div>
         </div>
         <p class="pick" id="pickText">Pick a room</p>
-        <div class="pick botRow" id="botRow"><span>Bots</span><button data-lv="easy">Easy</button><button data-lv="normal">Normal</button><button data-lv="hard">Hard</button></div>
         <div id="rooms"></div>
       </div>
       <button id="homeBack" class="back">‹ Back</button>
@@ -1662,52 +1670,37 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     anim.onfinish = () => g.remove();
   }
 
-  // Picking up the pile: like a hand raking the cards in. A quick shove pinches
-  // the loose cards in from the sides of a straight line to the player,
-  // then they drag slowly along it to them. Messy on purpose: each card
-  // keeps (roughly) its own angle and its own spot in the bunch.
+  // Picking up the pile: the whole stack just slides over to the player, each card keeping its own
+  // spot and angle in the bunch. (There was a quick "shove" first that pinched the cards into a line;
+  // the user asked for it gone, 2026-12-06.) Same total time as before, so nothing else's timing moves.
   const SCOOP_SHOVE = 140, SCOOP_DRAG = 650;
   function scoopPile(p) {
     const fx = $('fx');
     const pileBox = $('pile').getBoundingClientRect();
     const pc = { x: pileBox.left + pileBox.width / 2, y: pileBox.top + pileBox.height / 2 };
-    // Mine: raked right past my hand and off the bottom of the screen
+    // Mine: slid right past my hand and off the bottom of the screen
     // (then the cards come back on into the fan, see animate()).
     const tb = $('table').getBoundingClientRect();
     const to = p === ME ? { x: centerOf($('myHand')).x, y: tb.bottom + tb.width * 0.45 } : offscreenSpot(p);
     let ex = to.x - pc.x, ey = to.y - pc.y;
     if (p !== ME) { ex *= 1.3; ey *= 1.3; } // well past their edge
-    const len = Math.hypot(ex, ey) || 1;
-    const dx = ex / len, dy = ey / len; // straight at the player
-    const nx = -dy, ny = dx;            // across that line
     const cards = Array.from($('pile').querySelectorAll('.card'));
     const total = SCOOP_SHOVE + SCOOP_DRAG;
-    const jit = (a) => (Math.random() * 2 - 1) * a;
     cards.forEach((src, i) => {
       const l = pileLook.get(src.dataset.id) || { rot: 0, dx: 0, dy: 0 };
       const w = src.offsetWidth, h = src.offsetHeight;
       const ox = l.dx / 100 * w, oy = l.dy / 100 * h; // its spot in the pile, in px
-      const across = ox * nx + oy * ny;
-      // shove: pinched most of the way toward the line, nudged a touch forward
-      const sx = ox - nx * across * 0.65 + dx * 6, sy = oy - ny * across * 0.65 + dy * 6;
-      const r1 = l.rot + jit(9), r2 = r1 + jit(14);
-      // drag: straight to the player
-      const fxp = sx + ex, fyp = sy + ey;
       const tf = (x, y, r) => 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%) rotate(' + r + 'deg)';
       const el = src.cloneNode(true);
       delete el.dataset.id; // just the look of the card, not tracked
-      el.style.transform = tf(fxp, fyp, r2);
+      el.style.transform = tf(ox + ex, oy + ey, l.rot);
       fx.appendChild(el);
-      const lag = Math.min(0.08, i * 0.012); // the rake catches some a hair later
       el.animate([
-        { transform: tf(ox, oy, l.rot), offset: 0 },
-        { transform: tf(ox, oy, l.rot), offset: lag, easing: 'cubic-bezier(.1,.9,.3,1)' },
-        { transform: tf(sx, sy, r1), offset: lag + SCOOP_SHOVE / total, easing: 'cubic-bezier(.45,0,.6,1)' },
-        { transform: tf(fxp, fyp, r2), offset: 1 },
-      ], { duration: total, fill: 'forwards' }).onfinish = () => el.remove();
+        { transform: tf(ox, oy, l.rot) },
+        { transform: tf(ox + ex, oy + ey, l.rot) },
+      ], { duration: total, delay: Math.min(60, i * 6), easing: 'cubic-bezier(.45,0,.6,1)', fill: 'both' }).onfinish = () => el.remove();
     });
   }
-
   function playerSpot(p) {
     if (p === ME) return centerOf($('myHand'));
     const el = document.querySelector('.rail[data-p="' + p + '"] .shadowHand') ||
@@ -1882,6 +1875,15 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       // and the cards spread out from a tight bunch as they hit, a few trailing.
       const mess = Math.random();
       const land = 300 * rnd(0.9, 1.1);
+      layer.appendChild(hand); // in the page first, so a card's real size can be measured below
+      // my hand: each card starts exactly where (and how big / how turned) it showed in my fan, so it
+      // doesn't snap into a stack first. Others' hands come from off screen, so they start bunched.
+      const mine = {};
+      if (i === ME) $('myHand').querySelectorAll('.card').forEach((el) => {
+        const r = el.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(el).transform);
+        const rot = Math.atan2(m.b, m.a) * 180 / Math.PI + (parseFloat(getComputedStyle(el).rotate) || 0);
+        mine[el.dataset.id] = { x: r.left + r.width / 2 - from.x, y: r.top + r.height / 2 - from.y, rot, w: el.offsetWidth };
+      });
       p.hand.forEach((c, k) => {
         const el = cardEl(c);
         const o = k - (n - 1) / 2;
@@ -1891,12 +1893,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
         el.style.transform = fan;
         hand.appendChild(el);
         // start bunched up in the hand, fan/spill out as it lands
-        const bunch = 'translate(-50%,-50%) translateX(' + o * step * 0.15 + 'px) rotate(' + o * deg * 0.3 + 'deg)';
+        const was = mine[String(c.id)];
+        const bunch = was
+          ? 'translate(-50%,-50%) translateX(' + was.x + 'px) translateY(' + was.y + 'px) rotate(' + was.rot + 'deg) scale(' + (was.w / (el.offsetWidth || was.w)) + ')'
+          : 'translate(-50%,-50%) translateX(' + o * step * 0.15 + 'px) rotate(' + o * deg * 0.3 + 'deg)';
         const lag = rnd(0, 60 + mess * 140);
         el.animate([{ transform: bunch }, { transform: bunch, offset: 0.55 }, { transform: fan }],
           { duration: land + lag + rnd(80, 220), delay: react[i] + 60, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'backwards' });
       });
-      layer.appendChild(hand);
       hand.animate([
         { translate: (from.x - tr.left - tx) + 'px ' + (from.y - tr.top - ty) + 'px', rotate: endRot + turnBetween(startRot, endRot) + 'deg' },
         { translate: '0px 0px', rotate: endRot + 'deg' }],
@@ -2110,7 +2114,26 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     return n.charAt(0).toUpperCase() + n.slice(1, 2);
   }
   // Every player's table cards along their own edge (you at the bottom).
+  // Whose turn the badges SHOW: it switches only once the last play / pickup has landed, so the
+  // highlight doesn't run ahead of the cards (user, 2026-12-06). Then it fades over (CSS).
+  var shownTurn = null, wantTurn = null, shownTimer = 0;
+  function turnShown(v, fresh) {
+    const want = v.phase === 'play' ? v.turn : null;
+    if (want !== wantTurn) {
+      wantTurn = want; clearTimeout(shownTimer);
+      const wait = fresh.some((e) => e.t === 'pickup') ? SCOOP_SHOVE + SCOOP_DRAG
+        : fresh.some((e) => e.t === 'play' || e.t === 'flipFail') ? T.MOVE_MS + 60 : 0;
+      if (!wait || want === null) shownTurn = want;
+      else shownTimer = setTimeout(() => { shownTurn = wantTurn; paintTurn(); }, wait);
+    }
+    return shownTurn;
+  }
+  function paintTurn() {
+    document.querySelectorAll('#seats .rail').forEach((r) => r.classList.toggle('turn', +r.dataset.p === shownTurn && +r.dataset.p !== ME));
+    document.querySelectorAll('.ringTok').forEach((t) => t.classList.toggle('turn', +t.dataset.p === shownTurn));
+  }
   function renderSeats(v, fresh) {
+    const shown = turnShown(v, fresh);
     const box = $('seats');
     box.innerHTML = '';
     $('ringLayer').innerHTML = '';
@@ -2130,7 +2153,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       // which way this row slides off the table during the start reveal
       rail.style.setProperty('--offx', (pos.x - 50) * 0.6 + 'cqw');
       rail.style.setProperty('--offy', (pos.y - 50) * 0.6 + 'cqh');
-      if (v.phase === 'play' && v.turn === i && !mine) rail.classList.add('turn');
+      if (shown === i && !mine) rail.classList.add('turn');
       // (your table row used to slide up when playing from it; the user wants it to stay put, 2026-12-06)
 
       const slots = Math.max(p.hidden.length, p.faceUp.length, Engine.TABLE_CARDS);
@@ -2165,7 +2188,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
         const tb = $('table'), W = tb.clientWidth || 1, H = tb.clientHeight || 1;
         const dx = (pos.x - 50) * W / 100, dy = (pos.y - 50) * H / 100, len = Math.hypot(dx, dy) || 1;
         const tok = document.createElement('div');
-        tok.className = 'ringTok' + (v.phase === 'play' && v.turn === i ? ' turn' : '');
+        tok.className = 'ringTok' + (shown === i ? ' turn' : '');
+        tok.dataset.p = i;
         tok.style.setProperty('--ux', (dx / len).toFixed(4));
         tok.style.setProperty('--uy', (dy / len).toFixed(4));
         tok.textContent = mine ? (net ? initials(p.name) : 'P' + (i + 1)) : initials(p.name); // single player: P1 (me), P2, P3...
@@ -2713,6 +2737,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // ---------------------------------------------------------------- Bots
   // A new turn waits TURN_GAP before its first move (that's when the previous
   // player can slip cards in); moves within a turn wait BOT_DELAY.
+  var botPace = 1;
   function scheduleBot() {
     clearTimeout(botTimer);
     if (net && net.mode === 'guest') return; // online, the host's phone runs the bots (their moves arrive in the list)
@@ -2728,13 +2753,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     for (const e of S.events) if (e.t === 'turn') key = e.seq;
     const newTurn = key !== lastTurnSeq;
     lastTurnSeq = key;
+    if (newTurn) botPace = 1 + Math.random(); // each bot turn gets its own pace, 1–2× the base waits (user's pick from the test slider)
     botTimer = setTimeout(() => {
       const p = S.turn;
       const a = Engine.botAction(S, p);
       if (a) hostApply(p, a);
       render();
       scheduleBot();
-    }, Math.max(newTurn ? T.TURN_GAP : T.BOT_DELAY, burnClearAt - Date.now() + 120)); // after a burn, wait for it to clear
+    }, Math.max((newTurn ? T.TURN_GAP : T.BOT_DELAY) * botPace, burnClearAt - Date.now() + 120)); // after a burn, wait for it to clear
   }
 
   // ---------------------------------------------------------- Opening: deal
@@ -2831,7 +2857,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 
     // 3. The leftover deck slides up to its spot, turning sideways.
     C.classList.add('toDeck');
-    C.style.translate = 'calc(var(--deckX, 50cqw) - 50cqw) calc(var(--deckY, 22cqh) - 50cqh)'; // from the middle to the deck spot
+    C.style.translate = 'calc(var(--deckX, 50cqw) - 50cqw) calc(var(--deckY, 23.5cqh) - 50cqh)'; // from the middle to the deck spot
     C.style.rotate = 'var(--deckRot, 90deg)';
     await sleep(680);
 
@@ -3556,7 +3582,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   }
   // The home page's top card: host = code + who's in + Start; join = code box, then who's in
   function showLobby() {
-    const mode = $('home').dataset.mode, hosting = net && net.mode === 'host';
+    if (['main', 'start'].includes($('home').dataset.mode)) return; // panning away: leave the room page exactly as it was
+    const mode = $('home').dataset.page || 'solo', hosting = net && net.mode === 'host'; // the room page's own mode (kept while panning back)
     $('netInfo').hidden = mode === 'solo' || mode === 'switch';
     $('home').classList.toggle('joined', !!(net && net.mode === 'guest'));
     $('netGoBtn').hidden = !hosting;
@@ -3781,12 +3808,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // Order + names as the user listed them; the ids are the room themes in style.css.
   const ROOMS = [['vegas', 'Casino'], ['backroom', 'Saloon'], ['neon', 'Club'], ['dive', 'Bar'], ['xmas', 'Holiday']];
   var homeOpen = true, pendingVote = null, homeTimer = 0;
-  // Bot difficulty picker (room page): saved on this phone; the host's pick goes to everyone online
-  var botLevel = 'normal';
-  try { const v = localStorage.getItem('champaign.bots'); if (Engine.BOT_LEVELS.includes(v)) botLevel = v; } catch (e) { /* ignore */ }
-  function showBotLevel() { document.querySelectorAll('#botRow button').forEach((b) => b.classList.toggle('on', b.dataset.lv === botLevel)); }
-  document.querySelectorAll('#botRow button').forEach((b) => { b.onclick = () => { botLevel = b.dataset.lv; showBotLevel(); try { localStorage.setItem('champaign.bots', botLevel); } catch (e) { /* ignore */ } }; });
-  showBotLevel();
+  // Bots always play on Hard (the picker was removed, 2026-12-06; easy/normal still exist in engine.js)
+  var botLevel = 'hard';
+  try { localStorage.removeItem('champaign.bots'); } catch (e) { /* ignore */ } // the old picker's saved choice
   $('table').classList.add('under'); // the menu covers the table from the start
   ROOMS.forEach(([id, label], i) => {
     const b = document.createElement('button');
@@ -3798,7 +3822,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   });
   function homePage(mode) { // 'start' (nothing showing) | 'main' | 'solo' | 'host' | 'join' | 'switch' (online, after a game)
     $('home').dataset.mode = mode;
-    $('pickText').textContent = mode === 'solo' ? 'Pick a room' : mode === 'switch' ? 'Everyone pick a room' : 'Vote for a room';
+    // data-page = the last room page shown (solo / host / join / switch). It only changes when a room page
+    // opens, so while ‹ Back pans away, that page keeps its own look instead of turning into another one
+    if (mode !== 'main' && mode !== 'start') {
+      $('home').dataset.page = mode;
+      $('pickText').textContent = mode === 'solo' ? 'Pick a room' : mode === 'switch' ? 'Everyone pick a room' : 'Vote for a room';
+    }
     pendingVote = null;
     document.querySelectorAll('#rooms .rcard').forEach((c) => c.classList.remove('voted'));
     drawVotes();
@@ -3937,7 +3966,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     $('winScreen').classList.remove('early');
     winReady = false;
     // bot difficulty: online = the host's pick (in the game info, same on every phone); solo = yours
-    S = Engine.newGame(defs || PLAYERS, rng, { botLevel: net && net.meta ? net.meta.bots || 'normal' : botLevel });
+    S = Engine.newGame(defs || PLAYERS, rng, { botLevel: net && net.meta ? net.meta.bots || botLevel : botLevel });
     seenSeq = 0; selected = []; lastTurnSeq = 0;
     playIntro();
   }
