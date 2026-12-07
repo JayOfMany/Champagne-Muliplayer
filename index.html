@@ -20,7 +20,7 @@
 @property --rimTop { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --rimBot { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --cardTint { syntax: '<color>'; inherits: true; initial-value: transparent; }
-html { transition: --glow 2s ease, --rimTop 2s ease, --rimBot 2s ease, --cardTint 2s ease; } /* = CLUB_FADE in ui.js */
+/* (no page-wide colour transition: ui.js steps the club accents itself, see CLUB_ACCENT_STEPS) */
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
@@ -71,14 +71,7 @@ html, body {
 #clubLight { z-index: 70; }
 html[data-theme="neon"] #clubFloor, html[data-theme="neon"] #clubLight { display: block; }
 #table.zoomed #clubFloor, #table.zoomed #clubLight { scale: var(--zoom); }
-/* one box per light (top / left / right / below), cut to where that light reaches, so a box that
-   dips (a "passing shadow") is small; the picture inside is still table-sized, offset back into place */
-#clubFloor .cl, #clubLight .cl { position: absolute; overflow: hidden; }
-.cl > i { position: absolute; opacity: 0; transition: opacity 2s ease; } /* = CLUB_FADE in ui.js */
-.cl > i.on { opacity: 1; }
-.cl.top { left: 0; top: 0; width: 100%; height: 36%; }    .cl.top > i { left: 0; top: 0; width: 100%; height: calc(100% / .36); }
-.cl.bot { left: 0; top: 64%; width: 100%; height: 36%; }  .cl.bot > i { left: 0; top: calc(-100% * .64 / .36); width: 100%; height: calc(100% / .36); }
-.cl.lft { left: 0; top: 0; width: 48%; height: 100%; }    .cl.lft > i { left: 0; top: 0; width: calc(100% / .48); height: 100%; }
+/* the lights are drawn on a canvas inside each (ui.js Club lights): 2 layers, not 12 */
 .cl.rgt { left: 52%; top: 0; width: 48%; height: 100%; }  .cl.rgt > i { left: calc(-100% * .52 / .48); top: 0; width: calc(100% / .48); height: 100%; }
 #roomLight { background: var(--light); animation: var(--flicker, none); }
 /* Neon stutter: steady most of the time, then a few quick hard blinks (the light, cards included). */
@@ -1394,9 +1387,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     const small = 'sprites/suit_' + card.suit + '_small.png';
     const big = 'sprites/suit_' + card.suit + '_large.png';
     el.innerHTML =
-      '<img class="r" src="' + rank + '" alt=""><img class="s" src="' + small + '" alt="">' +
-      '<img class="m" src="' + big + '" alt="">' +
-      '<img class="s2" src="' + small + '" alt=""><img class="r2" src="' + rank + '" alt="">';
+      '<img class="r" src="' + rank + '" alt="" decoding="sync"><img class="s" src="' + small + '" alt="" decoding="sync">' +
+      '<img class="m" src="' + big + '" alt="" decoding="sync">' + // sync: a new card never shows blank for a frame
+      '<img class="s2" src="' + small + '" alt="" decoding="sync"><img class="r2" src="' + rank + '" alt="" decoding="sync">';
     el.title = card.rank === 'JK' ? 'Joker' : card.rank + SUIT_SYMBOL[card.suit];
     return el;
   }
@@ -2680,7 +2673,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     // The real deck takes over; bots pull their face-up picks out of their hands
     // (the shadow loses a card at a time), then lay them out.
     $('deck').style.visibility = '';
-    $('intro').innerHTML = '';
+    // the stand-in goes 2 frames later, once the real deck is drawn (same frame = a 1-frame gap = a flash on phones)
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (revealBusy) $('intro').innerHTML = ''; }));
     let pulls = 0;
     S.players.forEach((pl, p) => {
       if (p === ME) return;
@@ -3005,77 +2999,166 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   });
 
   // ---- Club lights (neon room): the coloured lights cycle through colour combos, like a club.
-  // Each combo = [top, sides, below] colours, in the user's order. Every CLUB_STAY ms the hidden copy of
-  // each light layer is painted once with the next combo, then the two copies cross-fade (CSS, 2s).
+  // Each combo = [top, sides, below] colours, in the user's order. Every CLUB_STAY ms the lights fade (2s)
+  // to the next combo.
   // The cards' edge lines, tint and the badges' glow follow halfway through the fade.
   const CLUB = [
     { name: 'Classic', top: [255, 80, 170], side: [150, 90, 255], bot: [60, 230, 225] },
     { name: 'Ocean',   top: [70, 140, 255], side: [40, 220, 255], bot: [170, 90, 255] },
     { name: 'Jungle',  top: [60, 255, 140], side: [255, 200, 60], bot: [40, 200, 255] },
   ];
-  // the user's picks from the mockup (2026-12-05): stay 2s, fade 2s (CLUB_FADE = style.css .cl > i + accents),
+  // the user's picks from the mockup (2026-12-05): stay 2s, fade 2s (CLUB_FADE = style.css accents transition too),
   // edge blur 2 (club only: the other rooms keep --ts), strength 120%
   const CLUB_STAY = 2000, CLUB_FADE = 2000, CLUB_SOFT = '2%', CLUB_STRENGTH = 1.2;
-  var clubNow = 0, clubFlip = 0, clubTimer = 0, clubDipTimer = 0;
-  // the light boxes: [parent, which light] (style.css .cl.*). The top light shines on the table
-  // (#clubFloor) and over the cards (#clubLight); the others only over the cards.
-  const CLUB_BOXES = [['clubFloor', 'top', 'floor'], ['clubFloor', 'bot', 'floorBot'], ['clubLight', 'top', 'top'], ['clubLight', 'lft', 'lft'], ['clubLight', 'rgt', 'rgt'], ['clubLight', 'bot', 'bot']];
-  CLUB_BOXES.forEach(([parent, cls]) => {
-    const b = document.createElement('div');
-    b.className = 'cl ' + cls;
-    b.innerHTML = '<i></i><i></i>'; // 2 copies: the shown one + the next combo, cross-fading
-    $(parent).appendChild(b);
-  });
-  function clubPics(c) {
-    const a = (rgb, al) => 'rgba(' + rgb.join(',') + ',' + (al * CLUB_STRENGTH).toFixed(3) + ')';
-    const step = (rgb, al) => // flat steps like the other room lights; CLUB_SOFT = edge softness
-      `${a(rgb, al[0])} 0 calc(40% - ${CLUB_SOFT}), ${a(rgb, al[1])} calc(40% + ${CLUB_SOFT}) calc(65% - ${CLUB_SOFT}), ${a(rgb, al[2])} calc(65% + ${CLUB_SOFT}) calc(99% - ${CLUB_SOFT} * 2 / 3), transparent calc(99% + ${CLUB_SOFT} * 2 / 3)`;
-    const side = (x) => `radial-gradient(ellipse 60% 70% at ${x} 50%, ${a(c.side, .16)} 0 calc(40% - ${CLUB_SOFT}), ${a(c.side, .09)} calc(40% + ${CLUB_SOFT}) calc(70% - ${CLUB_SOFT}), transparent calc(70% + ${CLUB_SOFT}))`;
-    return {
-      floor: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .16, .07])})`, // on the table, under the cards
-      top: `radial-gradient(ellipse 120% 42% at 50% -6%, ${step(c.top, [.26, .15, .06])})`,   // over the cards too
-      lft: side('-12%'), rgt: side('112%'),
-      // the light from below = the top light mirrored (same size, reach and strength)
-      floorBot: `radial-gradient(ellipse 120% 42% at 50% 106%, ${step(c.bot, [.26, .16, .07])})`,
-      bot: `radial-gradient(ellipse 120% 42% at 50% 106%, ${step(c.bot, [.26, .15, .06])})`,
+  var clubNow = 0, clubTimer = 0, clubDipTimer = 0;
+  // The lights are DRAWN on 2 canvases: #clubFloor (on the table, under the cards) and #clubLight
+  // (over the cards). Was 12 stacked CSS layers cross-fading, which ran some phones (Galaxy S26 Ultra)
+  // out of graphics memory so patches of the screen flashed old frames (user's test, 2026-12-06).
+  // Same shapes, colours, fade and dips; the canvases only redraw while something changes.
+  // Each light: ellipse centre (x, y) and radii (rx, ry) as fractions of the table, its clip box,
+  // and its 3 brightness steps (side lights: 2). Matches the old CSS gradients exactly.
+  const CLUB_SOFTF = parseFloat(CLUB_SOFT) / 100;
+  const CLUB_SHAPES = {
+    top:  { cx: .5, cy: -.06, rx: 1.2, ry: .42, clip: [0, 0, 1, .36], col: 'top', dip: 'top' },
+    bot:  { cx: .5, cy: 1.06, rx: 1.2, ry: .42, clip: [0, .64, 1, 1], col: 'bot', dip: 'bot' },
+    lft:  { cx: -.12, cy: .5, rx: .6, ry: .7, clip: [0, 0, .48, 1], col: 'side', dip: 'lft', side: true },
+    rgt:  { cx: 1.12, cy: .5, rx: .6, ry: .7, clip: [.52, 0, 1, 1], col: 'side', dip: 'rgt', side: true },
+  };
+  const CLUB_CANVAS = { // which lights each canvas draws, with their steps
+    clubFloor: [['top', [.26, .16, .07]], ['bot', [.26, .16, .07]]],
+    clubLight: [['top', [.26, .15, .06]], ['lft', [.16, .09]], ['rgt', [.16, .09]], ['bot', [.26, .15, .06]]],
+  };
+  const clubCv = {};
+  Object.keys(CLUB_CANVAS).forEach((id) => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; $(id).appendChild(c); clubCv[id] = c; });
+  var clubFrom = 0, clubFadeT0 = -1e9, clubRaf = 0, clubW = 0, clubH = 0;
+  const clubDips = {}; // light -> { t0, dur, frames: [[offset, level]...] }
+  // CSS easing curves, so the fade and dips move exactly like the old CSS ones
+  function clubBezier(x1, y1, x2, y2) {
+    return (x) => {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      let t = x;
+      for (let i = 0; i < 8; i++) { // solve curve x(t) = x
+        const cx = 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3 - x;
+        const d = 3 * x1 * (1 - t) ** 2 + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
+        if (Math.abs(cx) < 1e-5 || !d) break;
+        t = Math.min(1, Math.max(0, t - cx / d));
+      }
+      return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
     };
   }
+  const CLUB_EASE = clubBezier(.25, .1, .25, 1), CLUB_EASE_IO = clubBezier(.42, 0, .58, 1);
+  // Drawn at 1 canvas pixel per screen point (not every real phone pixel) and stretched: the lights are soft
+  // blurs with ~14-point edges, so it looks the same but is ~10x less work on sharp phone screens.
+  const CLUB_RES = 1;
+  function clubSize() {
+    const box = $('clubLight').getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, CLUB_RES);
+    const w = Math.round(($('clubLight').offsetWidth || box.width) * dpr), h = Math.round(($('clubLight').offsetHeight || box.height) * dpr);
+    if (w === clubW && h === clubH) return;
+    clubW = w; clubH = h;
+    Object.values(clubCv).forEach((c) => { c.width = w; c.height = h; });
+  }
+  function clubDipLevel(key, now) {
+    const d = clubDips[key];
+    if (!d) return 1;
+    const p = (now - d.t0) / d.dur;
+    if (p >= 1) { delete clubDips[key]; return 1; }
+    const e = CLUB_EASE_IO(p), f = d.frames;
+    for (let i = 1; i < f.length; i++) if (e <= f[i][0]) {
+      const [o0, v0] = f[i - 1], [o1, v1] = f[i];
+      return v0 + (v1 - v0) * ((e - o0) / (o1 - o0));
+    }
+    return 1;
+  }
+  function clubPaintLight(ctx, sh, steps, rgb, alpha) {
+    if (alpha <= 0.001) return;
+    const W = clubW, H = clubH, s = CLUB_SOFTF;
+    const rx = sh.rx * W, ry = sh.ry * H;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(sh.clip[0] * W, sh.clip[1] * H, (sh.clip[2] - sh.clip[0]) * W, (sh.clip[3] - sh.clip[1]) * H); ctx.clip();
+    ctx.translate(sh.cx * W, sh.cy * H); ctx.scale(1, ry / rx); // a circle squashed into the ellipse
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    const c = (a) => 'rgba(' + rgb.join(',') + ',' + (a * CLUB_STRENGTH * alpha).toFixed(4) + ')';
+    if (sh.side) {
+      g.addColorStop(0, c(steps[0])); g.addColorStop(.40 - s, c(steps[0]));
+      g.addColorStop(.40 + s, c(steps[1])); g.addColorStop(.70 - s, c(steps[1]));
+      g.addColorStop(.70 + s, c(0));
+    } else {
+      g.addColorStop(0, c(steps[0])); g.addColorStop(.40 - s, c(steps[0]));
+      g.addColorStop(.40 + s, c(steps[1])); g.addColorStop(.65 - s, c(steps[1]));
+      g.addColorStop(.65 + s, c(steps[2])); g.addColorStop(.99 - s * 2 / 3, c(steps[2]));
+      g.addColorStop(Math.min(1, .99 + s * 2 / 3), c(0));
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(-sh.cx * W, -sh.cy * H * rx / ry, W, H * rx / ry);
+    ctx.restore();
+  }
+  function clubDraw() {
+    clubRaf = 0;
+    if (document.documentElement.dataset.theme !== 'neon') return;
+    clubSize();
+    const now = performance.now();
+    const p = Math.min(1, (now - clubFadeT0) / CLUB_FADE), e = CLUB_EASE(p);
+    Object.entries(CLUB_CANVAS).forEach(([id, lights]) => {
+      const ctx = clubCv[id].getContext('2d');
+      ctx.clearRect(0, 0, clubW, clubH);
+      lights.forEach(([key, steps]) => {
+        const sh = CLUB_SHAPES[key], dip = clubDipLevel(sh.dip, now);
+        if (e < 1) clubPaintLight(ctx, sh, steps, CLUB[clubFrom][sh.col], (1 - e) * dip); // old combo fading out
+        clubPaintLight(ctx, sh, steps, CLUB[clubNow][sh.col], e * dip);                   // new combo fading in
+      });
+    });
+    if (p < 1 || Object.keys(clubDips).length) clubRaf = requestAnimationFrame(clubDraw); // only while changing
+  }
+  function clubKick() { if (!clubRaf) clubRaf = requestAnimationFrame(clubDraw); }
+  window.addEventListener('resize', () => { clubW = 0; clubKick(); });
   // Passing shadow: now and then one light dims for a moment, as if something off screen
-  // briefly got in its way (sometimes twice in a row). Opacity only, on that light's box = cheap.
+  // briefly got in its way (sometimes twice in a row).
   function clubDip() {
     const which = ['top', 'lft', 'rgt', 'bot'][Math.floor(Math.random() * 4)];
     const low = 0.4 + Math.random() * 0.3, twice = Math.random() < 0.35;
     const frames = twice
-      ? [{ opacity: 1 }, { opacity: low, offset: .15 }, { opacity: .9, offset: .35 }, { opacity: low + .1, offset: .5 }, { opacity: 1 }]
-      : [{ opacity: 1 }, { opacity: low, offset: .25 }, { opacity: low, offset: .45 }, { opacity: 1 }];
-    if (!homeOpen) document.querySelectorAll('.cl.' + which).forEach((b) => b.animate(frames, { duration: twice ? 1100 : 800 + Math.random() * 500, easing: 'ease-in-out' }));
+      ? [[0, 1], [.15, low], [.35, .9], [.5, low + .1], [1, 1]]
+      : [[0, 1], [.25, low], [.45, low], [1, 1]];
+    if (!homeOpen) { clubDips[which] = { t0: performance.now(), dur: twice ? 1100 : 800 + Math.random() * 500, frames }; clubKick(); }
     clubDipTimer = setTimeout(clubDip, 1500 + Math.random() * 3500);
   }
-  function clubColours(c) { // card edge lines + tint, badge / button glow
-    const r = document.documentElement.style, glow = c.top.map((v) => Math.round(v * 0.85 + 255 * 0.15));
+  // Accent colours (card edge lines + tint, badge / button glow) follow the lights in a few small steps,
+  // not every frame: each change repaints every card on the page, and doing that every frame during
+  // the fade made the user's phone flash (test 2026-12-06: snapping or freezing them stopped it).
+  const CLUB_ACCENT_STEPS = 16; // steps per 2s fade: the user's pick (12 looked smooth, 20 still didn't flash)
+  var clubAccent = null, clubAccentTimer = 0;
+  function clubColoursSet(top, bot) {
+    const r = document.documentElement.style, glow = top.map((v) => Math.round(v * 0.85 + 255 * 0.15));
     r.setProperty('--rimTop', 'rgba(' + glow.join(',') + ',.6)');
-    r.setProperty('--rimBot', 'rgba(' + c.bot.join(',') + ',.45)');
+    r.setProperty('--rimBot', 'rgba(' + bot.map(Math.round).join(',') + ',.45)');
     r.setProperty('--cardTint', 'rgba(' + glow.join(',') + ',.10)');
     r.setProperty('--glow', 'rgb(' + glow.join(',') + ')');
     r.setProperty('--glowRGB', glow.join(','));
   }
-  function clubShow(i, instant) {
-    clubNow = i;
-    const pics = clubPics(CLUB[i]);
-    clubFlip ^= 1;
-    CLUB_BOXES.forEach(([parent, cls, key]) => {
-      const [x, y] = $(parent).querySelector('.cl.' + cls).children, show = clubFlip ? y : x, hide = clubFlip ? x : y;
-      show.style.background = pics[key]; // painted once; then only the fade runs
-      if (instant) { show.style.transition = hide.style.transition = 'none'; }
-      show.classList.add('on'); hide.classList.remove('on');
-      if (instant) { show.getBoundingClientRect(); show.style.transition = hide.style.transition = ''; }
-      // once faded out, drop the old picture so the phone isn't holding 12 full-size layers
-      setTimeout(() => { if (!hide.classList.contains('on')) hide.style.background = 'none'; }, instant ? 0 : CLUB_FADE + 100);
-    });
-    clubColours(CLUB[i]); // accents glide along with the lights (registered colours, style.css)
+  function clubColours(c, instant) {
+    clearTimeout(clubAccentTimer);
+    const steps = CLUB_ACCENT_STEPS;
+    const from = clubAccent || { top: c.top, bot: c.bot };
+    if (instant || !clubAccent) { clubAccent = { top: c.top.slice(), bot: c.bot.slice() }; clubColoursSet(c.top, c.bot); return; }
+    const t0 = performance.now();
+    const mix = (a, b, e) => a.map((v, k) => v + (b[k] - v) * e);
+    const tick = (n) => {
+      const e = CLUB_EASE(n / steps); // same ease as the lights
+      clubAccent = { top: mix(from.top, c.top, e), bot: mix(from.bot, c.bot, e) };
+      clubColoursSet(clubAccent.top, clubAccent.bot);
+      if (n < steps) clubAccentTimer = setTimeout(() => tick(n + 1), Math.max(0, t0 + (n + 1) * CLUB_FADE / steps - performance.now()));
+    };
+    tick(1);
   }
-  function clubLights(theme) {
-    clearTimeout(clubTimer); clearTimeout(clubDipTimer); clubTimer = 0;
+  function clubShow(i, instant) {
+    clubFrom = instant ? i : clubNow;
+    clubNow = i;
+    clubFadeT0 = instant ? -1e9 : performance.now();
+    clubKick();
+    clubColours(CLUB[i], instant);
+  }  function clubLights(theme) {
+    clearTimeout(clubTimer); clearTimeout(clubDipTimer); clearTimeout(clubAccentTimer); clubTimer = 0; clubAccent = null;
     if (theme !== 'neon') { // other rooms use their own theme colours
       ['--rimTop', '--rimBot', '--cardTint', '--glow', '--glowRGB'].forEach((p) => document.documentElement.style.removeProperty(p));
       return;
