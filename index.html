@@ -297,6 +297,12 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 #pgMain .hcard { height: 13cqh; font: 400 7.6cqw/1 var(--vegas); color: #5e1b22; }
 .hcard:active { translate: 0 .6cqw; box-shadow: 0 .5cqw 0 rgba(20,10,5,.35), 0 0 0 1px rgba(0,0,0,.5); }
 .pick { margin: .6cqh 0 0; font: 400 5cqw/1 var(--vegas); color: var(--gold); --i: .5; text-shadow: 0 .4cqw 0 rgba(40,10,10,.5); }
+/* bot difficulty (solo + host): gold words, the picked one boxed; guests and joiners don't see it */
+.botRow { display: flex; align-items: center; gap: 2cqw; font-size: 4.2cqw; --i: .7; }
+.botRow span { opacity: .75; margin-right: 1cqw; }
+.botRow button { font: inherit; color: var(--gold); background: none; border: 1.5px solid transparent; border-radius: 2cqw; padding: .8cqw 2.2cqw; cursor: pointer; }
+.botRow button.on { border-color: var(--gold); background: rgba(0,0,0,.18); }
+#home[data-mode="join"] .botRow, #home.joined .botRow { display: none; }
 #homeBack { position: absolute; left: 6cqw; top: calc(4cqh + 1.2cqw); z-index: 3; border: 0; background: none; padding: 1cqw 2cqw; cursor: pointer;
   font: 400 5.4cqw/1 var(--vegas); color: var(--gold); opacity: 0; transition: opacity .3s; pointer-events: none; }
 #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #homeBack { opacity: 1; pointer-events: auto; transition-delay: .5s; }
@@ -470,8 +476,6 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
   transform: translate(-50%, -50%) rotate(var(--rot)) translateY(calc(50% - var(--show)));
   transition: transform .3s ease, translate .45s ease;
 }
-.rail.raised { --show: calc(var(--cw) * .95); z-index: 2; } /* playing from the table: slide the cards into view
-   (z 2: over the deck, z 1 — the top player's picked card reaches it) */
 .slot { position: absolute; top: 0; width: var(--cw); height: 100%;
         left: calc(var(--i) * (var(--cw) + var(--gap))); }
 .slot .card.back { top: 0; left: 0; }
@@ -481,12 +485,31 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 .rail .slot .card.grouped { transform: translateY(-22%); box-shadow: 0 0 0 3px #fff, var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
 /* Player badge (others only): first 2 letters of their name, beside their table cards near the
    edge, in the room's glow colour; filled in on their turn. Turned back upright on side seats. */
-.rail .badge { position: absolute; left: -10.5cqw; top: 1cqw; width: 8.5cqw; height: 8.5cqw; border-radius: 50%;
+.rail .badge { position: absolute; left: var(--badgeX, -13.5cqw); top: var(--badgeY, 0cqw); width: 8.5cqw; height: 8.5cqw; border-radius: 50%;
   display: grid; place-items: center; font: 400 4cqw/1 var(--vegas); letter-spacing: .02em;
   background: rgba(0,0,0,.55); color: var(--glow); border: 2px solid var(--glow);
   rotate: calc(var(--rot) * -1); z-index: 4; pointer-events: none; }
-.rail .badge.far { left:auto; right:-10.5cqw; }
+.rail .badge.far { left:auto; right:var(--badgeX, -13.5cqw); }
+/* top player: centred, halfway between their cards and the (sideways) deck. In the rail's own frame
+   (turned 180°): minus = toward the middle of the table. 11.5cqw = half the sideways deck's height. */
+.rail .badge.mid { left: calc(50% - 4.25cqw); top: calc((var(--show) + 11.5cqw - var(--deckY, 22cqh)) / 2 - 4.25cqw); }
 .rail.turn .badge { background: var(--glow); color: #000; }
+/* Ring tokens (trial): every player's badge, me too, placed round the pile toward their seat.
+   Shown only with html.ringBadges (then the edge badges hide). --ringRX = how far out from the pile's centre (a true circle: every token the same distance). */
+.ringTok { display: none; position: absolute; width: 8.5cqw; height: 8.5cqw; margin: -4.25cqw 0 0 -4.25cqw; border-radius: 50%;
+  left: calc(50cqw + var(--ux) * var(--ringRX, 30cqw)); top: calc(var(--pileY, 50cqh) + var(--uy) * var(--ringRX, 30cqw));
+  place-items: center; font: 400 4cqw/1 var(--vegas); background: none; color: var(--tokInk); border: 2px solid var(--tokInk);
+  pointer-events: none; transition: color .3s ease, border-color .3s ease; }
+/* lines only, in each room's own table-line colour so they read as part of the table; the room's colour on that player's turn */
+#ringLayer { position: absolute; inset: 0; pointer-events: none; }
+.ringTok { --tokInk: rgba(255,255,255,.28); }
+html[data-theme="vegas"] .ringTok { --tokInk: rgba(236,210,150,.6); }    /* like the printed casino lines */
+html[data-theme="backroom"] .ringTok { --tokInk: rgba(255,255,255,.3); } /* chalky on the felt */
+html[data-theme="dive"] .ringTok, html[data-theme="xmas"] .ringTok { --tokInk: rgba(25,12,4,.5); } /* carved into the wood */
+html[data-theme="neon"] .ringTok { --tokInk: rgba(255,255,255,.22); }
+html[data-theme] .ringTok.turn { --tokInk: var(--glow); } /* outranks the room colours above */
+html.ringBadges .ringTok { display: grid; }
+html.ringBadges .rail .badge { display: none; }
 .rail.turn .slot .card { box-shadow: 0 0 0 2.5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
 
 /* Faint shadow of each opponent's hand (later: live, as they sift).
@@ -509,11 +532,11 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 /* Explicit layers (iPhone Safari can mis-order unnumbered ones while cards
    animate): deck 1 < pile 2 < my hand 3, so played cards always pass OVER the deck. */
 #deck {
-  --cw: 23cqw; --rot: 90deg; position: absolute; left: 50cqw; top: 17cqh; z-index: 1;
+  --cw: 23cqw; --rot: var(--deckRot, 90deg); position: absolute; left: var(--deckX, 50cqw); top: var(--deckY, 22cqh); z-index: 1; /* --deck*: layout knobs (balance mockup) */
   width: var(--cw); height: calc(var(--cw) * 722 / 472);
   transform: translate(-50%, -50%) rotate(var(--rot));
 }
-.istack.toDeck { --rot: 90deg; } /* the intro stack turning into the deck: shadow matches the deck's */
+.istack.toDeck { --rot: var(--deckRot, 90deg); } /* the intro stack turning into the deck: shadow matches the deck's */
 
 /* ---- Casino table lines (vegas only): white boxes printed on the felt where the cards go */
 #lines { position: absolute; inset: 0; pointer-events: none; display: none; }
@@ -522,9 +545,9 @@ html[data-theme="vegas"] #lines { display: block; }
 #lines { --lg: rgba(236,210,150,.6); --lg2: rgba(236,210,150,.32); }
 #lines i { position: absolute; border: 1.5px solid var(--lg); border-radius: 2cqw;
   outline: 1px solid var(--lg2); outline-offset: 1.2cqw; }
-#lines .lnDeck { left: 50cqw; top: 17cqh; width: 27cqw; height: calc(23cqw * 722 / 472 + 4cqw);
-  transform: translate(-50%, -50%) rotate(90deg); }
-#lines .lnPile { left: 50cqw; top: 50cqh; width: 44cqw; height: 44cqw; border-radius: 50%; transform: translate(-50%, -50%);
+#lines .lnDeck { left: var(--deckX, 50cqw); top: var(--deckY, 22cqh); width: 27cqw; height: calc(23cqw * 722 / 472 + 4cqw);
+  transform: translate(-50%, -50%) rotate(var(--deckRot, 90deg)); }
+#lines .lnPile { left: 50cqw; top: var(--pileY, 50cqh); width: 44cqw; height: 44cqw; border-radius: 50%; transform: translate(-50%, -50%);
   outline-offset: 2cqw; }
 /* the "racetrack": a double oval inside the padded rail, following the felt's edge */
 #lines .lnTrack { left: 50cqw; top: 50cqh; width: 141cqw; height: 86cqh; border-radius: 50%; transform: translate(-50%, -50%);
@@ -537,7 +560,7 @@ html[data-theme="vegas"] #lines { display: block; }
 #deck .card { left: 0; top: 0; }
 
 /* ------------------------------------------------------------------ Pile */
-#pile { --cw: 21cqw; position: absolute; left: 50cqw; top: 50cqh; z-index: 2;
+#pile { --cw: 21cqw; position: absolute; left: 50cqw; top: var(--pileY, 50cqh); z-index: 2;
         width: 46cqw; height: 46cqw; transform: translate(-50%, -50%); }
 #pile .card { left: 50%; top: 50%; }
 /* Pile cards are each turned a different way, and a box-shadow turns with its card. So the
@@ -564,7 +587,7 @@ html[data-theme="vegas"] #lines { display: block; }
 /* ------------------------------------------------------------- My hand
    A fan around one anchor point. JS sets each card's --x (spread) and --rot;
    --lift raises it, --push shoves neighbours aside while you sift. */
-#myHand { --cw: 21cqw; position: absolute; left: 50cqw; top: 79cqh; width: 0; height: 0; z-index: 3; }
+#myHand { --cw: 21cqw; position: absolute; left: 50cqw; top: var(--handY, 81cqh); width: 0; height: 0; z-index: 3; }
 #myHand .card {
   left: calc(var(--x, 0px) - var(--cw) / 2); top: calc(var(--cw) * -.765);
   transform-origin: 50% 130%;
@@ -658,7 +681,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     <div id="stringLight"></div>
     <div id="clubFloor"></div><!-- club (neon) lights on the table, cross-fading colour combos (ui.js Club lights) --><!-- the moving string-light glow, on the table under the cards; kept OUT of #felt's blended grain group (moving parts in there flashed) -->
     <div id="world"><!-- everything on the table; zooms as one at the start -->
-      <div id="lines"></div><!-- casino table only: white lines printed on the felt where the cards go -->
+      <div id="lines"></div>
+      <div id="ringLayer"></div><!-- turn-order tokens round the pile: on the table, under every card --><!-- casino table only: white lines printed on the felt where the cards go -->
       <div id="intro"></div><!-- opening: deck plops in, everyone holds, cut, shuffle -->
       <div id="seats"></div>
       <div id="deck" title="Deck"></div>
@@ -701,6 +725,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
           </div>
         </div>
         <p class="pick" id="pickText">Pick a room</p>
+        <div class="pick botRow" id="botRow"><span>Bots</span><button data-lv="easy">Easy</button><button data-lv="normal">Normal</button><button data-lv="hard">Hard</button></div>
         <div id="rooms"></div>
       </div>
       <button id="homeBack" class="back">‹ Back</button>
@@ -790,7 +815,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   }
 
   // ---------------------------------------------------------------- New game
-  function newGame(playerDefs, rng) {
+  function newGame(playerDefs, rng, opts) {
     rng = rng || Math.random;
     if (playerDefs.length < MIN_PLAYERS || playerDefs.length > MAX_PLAYERS) {
       throw new Error('Champaign needs ' + MIN_PLAYERS + '-' + MAX_PLAYERS + ' players');
@@ -809,6 +834,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       players, deck,
       pile: [],
       burnedCount: 0,
+      burned: [],            // every burned card (public: everyone saw them go; hard bots remember)
+      botLevel: (opts && opts.botLevel) || 'normal',
       lastBurn: [],          // cards from the most recent burn (so the page can animate them)
       turn: 0,
       lastValue: 1,          // value to beat (1 = anything goes)
@@ -914,6 +941,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   function burn(s, p) {
     s.lastBurn = s.pile.slice();
     s.burnedCount += s.pile.length;
+    s.burned.push(...s.pile);
     s.pile = [];
     s.lastValue = 1;
     s.lockedRank = null;
@@ -983,6 +1011,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     const cards = s.pile.splice(0);
     if (extra) cards.push(extra);
     pl.hand.push(...cards);
+    pl.known = (pl.known || []).concat(cards); // everyone saw what they picked up
     sortCards(pl.hand);
     s.lastValue = 1;
     s.lockedRank = null;
@@ -1030,6 +1059,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (!sl.ids.length) return fail('Too late to slip in');
       if (!ids.length || !ids.every((id) => sl.ids.includes(id))) return fail('Only ' + s.slip.rank + 's can slip in');
       const cards = ids.map((id) => takeById(pl[sl.zone], id));
+      if (pl.known) pl.known = pl.known.filter((k) => !ids.includes(k.id));
       s.pile.push(...cards);
       emit(s, { t: 'play', p, cards, from: sl.zone, slip: true });
       if (topRun(s) >= BURN_RUN) {
@@ -1056,6 +1086,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (cards.some((c) => c.rank !== cards[0].rank)) return fail('Cards must all match');
       if (!canPlayCard(s, cards[0])) return fail("Can't play that card");
       cards.forEach((c) => takeById(pl[zone], c.id));
+      if (pl.known) pl.known = pl.known.filter((k) => !ids.includes(k.id));
       s.pile.push(...cards);
       afterPlay(s, p, cards, zone);
       return ok();
@@ -1110,35 +1141,158 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   function fail(error) { return { ok: false, error }; }
 
   // ---------------------------------------------------------------- Bots
-  // Bots put their 3 highest cards face-up (same as the Godot version).
+  // Three levels (s.botLevel, set when the game is made; every bot in a game shares it):
+  //   easy   = the old bots: 3 highest face-up, always the lowest card, now and then a "pity" 10
+  //   normal = the user's face-up strategy + finishes burns + blocks a player about to win (plays high)
+  //   hard   = normal + remembers what's been played, reads the next player, and weighs blocking
+  //            high (safe, but gives them a good card) against low (risky, but sticks them with junk)
+  // Bots only use what a human at the table could know: their own cards, every face-up card,
+  // the pile, cards burned, cards someone picked up off the pile, and card counts.
+  const BOT_LEVELS = ['easy', 'normal', 'hard'];
+  const isWild = (r) => isReset(r) || isBurn(r);           // 2, joker, 10: playable on anything
+  const stuckRisk = (v) => Math.max(0, Math.min(1, (14.5 - v) / 11.5)); // 3 = 1 (often stuck) .. A = ~0
+
+  // Face-ups (the user's way, 2026-12-06): fewest turns to clear them, weighed by the risk of a
+  // group being unplayable when you get there. A group of one rank = 1 turn. A wild/10 lets you go
+  // again, so it rides along for free AND can rescue the riskiest group -> "a pair + a wild" is best;
+  // Q, K, A = 3 turns; three 4s = 1 turn but likely stuck. Low cards stay in hand (dumped early).
+  function faceUpScore(cards) {
+    const groups = {}; let wilds = 0;
+    for (const c of cards) { if (isWild(c.rank)) wilds++; else groups[c.rank] = (groups[c.rank] || 0) + 1; }
+    const risks = Object.keys(groups).map((r) => stuckRisk(VALUE[r]));
+    const turns = Math.max(1, risks.length);
+    let risk = risks.reduce((a, b) => a + b, 0);
+    if (wilds && risks.length) risk -= Math.max(...risks) * 0.8; // the wild saves the worst group
+    return turns + risk * 4;
+  }
   function botSetup(s, p) {
     const pl = s.players[p];
     sortCards(pl.hand);
-    for (let i = 0; i < TABLE_CARDS; i++) pl.faceUp.push(pl.hand.pop());
+    const rnd = s.rng || Math.random;
+    if (s.botLevel === 'easy') { // the old way: 3 highest
+      for (let i = 0; i < TABLE_CARDS; i++) pl.faceUp.push(pl.hand.pop());
+    } else {
+      const h = pl.hand, n = h.length;
+      let best = null, bestScore = Infinity;
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) {
+        const pick = [h[a], h[b], h[c]];
+        // tie-break: keep the LOWER cards in hand (they go out early, while the pile is low)
+        const sc = faceUpScore(pick) - (VALUE[h[a].rank] + VALUE[h[b].rank] + VALUE[h[c].rank]) * 1e-4;
+        if (sc < bestScore - 1e-9 || (Math.abs(sc - bestScore) < 1e-9 && rnd() < 0.5)) { bestScore = sc; best = pick; }
+      }
+      for (const c of best) pl.faceUp.push(takeById(pl.hand, c.id));
+    }
     pl.ready = true;
   }
 
+  // Cards nobody at the table can see (for guessing what someone might hold).
+  function unseenRanks(s, p) {
+    const gone = {};
+    const see = (c) => { gone[c.rank] = (gone[c.rank] || 0) + 1; };
+    s.players.forEach((pl, i) => { pl.faceUp.forEach(see); if (i === p) pl.hand.forEach(see); else (pl.known || []).forEach(see); });
+    s.pile.forEach(see); (s.burned || []).forEach(see);
+    const left = [];
+    for (const r of RANKS.concat(['JK'])) {
+      const total = r === 'JK' ? 2 : 4;
+      for (let k = (gone[r] || 0); k < total; k++) left.push(r);
+    }
+    return left;
+  }
+  // Chance the next player can beat a card of value v (0..1), from what we can know.
+  function beatChance(s, p, q, v, level) {
+    const nx = s.players[q];
+    const beats = (r) => isWild(r) || VALUE[r] >= v;
+    const zone = zoneOf(nx, s);
+    if (zone === 'faceUp') return nx.faceUp.some((c) => beats(c.rank)) ? 1 : 0; // all on show
+    if ((nx.known || []).some((c) => beats(c.rank))) return 1;                    // they picked one up
+    const k = zone === 'hidden' ? 1 : nx.hand.length - (nx.known || []).length;   // unknown cards they choose from
+    if (k <= 0) return 0;
+    // normal: a rough guess from a full deck; hard: from the cards actually still unseen
+    const pool = level === 'hard' ? unseenRanks(s, p) : RANKS.concat(RANKS, RANKS, RANKS, ['JK', 'JK']);
+    const good = pool.filter(beats).length, total = pool.length;
+    if (!total) return 0;
+    let none = 1; // chance none of k random unseen cards can beat it
+    for (let i = 0; i < k; i++) none *= Math.max(0, (total - good - i) / (total - i));
+    return 1 - none;
+  }
+
   // One action at a time, so the page can show each move.
-  // Plays its lowest playable card; specials sort last so they're saved.
   function botAction(s, p) {
     if (s.phase !== 'play' || s.turn !== p) return null;
     if (s.mustPickUp) return { type: 'pickUp' };
     if (canDraw(s, p)) return { type: 'draw' }; // bots always keep 3 in hand
+    const level = BOT_LEVELS.includes(s.botLevel) ? s.botLevel : 'normal';
     const { zone, ids } = playable(s, p);
     if (zone === 'hidden') {
       if (ids.length) return { type: 'flip', cardId: ids[Math.floor(Math.random() * ids.length)] };
       return { type: 'endTurn' };
     }
-    if (ids.length) {
-      const cards = s.players[p][zone].filter((c) => ids.includes(c.id));
-      sortCards(cards);
-      // Normal cards: play every copy at once. Specials: one at a time (save them).
-      const rank = cards[0].rank;
-      const pick = isSpecial(rank) ? [cards[0]] : cards.filter((c) => c.rank === rank);
-      return { type: 'play', cardIds: pick.map((c) => c.id) };
+    if (!ids.length) return canEndTurn(s, p) ? { type: 'endTurn' } : { type: 'pickUp' };
+
+    const pl = s.players[p];
+    const cards = pl[zone].filter((c) => ids.includes(c.id));
+    sortCards(cards);
+    const normal = {}; // rank -> its playable copies (played together)
+    for (const c of cards) if (!isWild(c.rank)) (normal[c.rank] = normal[c.rank] || []).push(c);
+    const ranks = Object.keys(normal).sort((a, b) => VALUE[a] - VALUE[b]);
+    const play = (cs) => ({ type: 'play', cardIds: cs.map((c) => c.id) });
+    const wild = () => { // no normal card: 10 on a big pile, else a 2/joker (keep the 10)
+      const tens = cards.filter((c) => isBurn(c.rank)), resets = cards.filter((c) => isReset(c.rank));
+      if (tens.length && (s.pile.length >= 6 || !resets.length)) return play([tens[0]]);
+      return play([(resets[0] || cards[0])]);
+    };
+
+    if (level === 'easy') {
+      // pity 10: sometimes burns a big pile even with other cards to play (new-player move)
+      const ten = cards.find((c) => isBurn(c.rank));
+      if (ten && s.pile.length >= 8 && Math.random() < 0.3) return play([ten]);
+      if (!ranks.length) return wild();
+      if (ranks.length > 1 && Math.random() < 0.15) return play(normal[ranks[1]]); // a small slip-up
+      return play(normal[ranks[0]]);
     }
-    if (canEndTurn(s, p)) return { type: 'endTurn' };
-    return { type: 'pickUp' };
+
+    if (!ranks.length) return wild();
+
+    // Finish a burn: the pile shows 3 (or 2, 1) of a rank and we hold the rest -> burn and go again.
+    const top = s.pile[s.pile.length - 1];
+    if (top && !isWild(top.rank) && normal[top.rank]) {
+      let run = 0;
+      for (let i = s.pile.length - 1; i >= 0 && s.pile[i].rank === top.rank; i--) run++;
+      if (run + normal[top.rank].length >= BURN_RUN) return play(normal[top.rank]);
+    }
+
+    // Who's next, and how close are they to winning?
+    const q = (p + 1) % s.players.length, nx = s.players[q];
+    const nxLeft = cardCount(nx), danger = nxLeft <= 2;
+
+    if (level === 'normal') {
+      // block only when it surely works: the next player's cards are all on show (face-ups) and we
+      // hold a card none of them can beat -> play the lowest such card. (Blindly playing our highest
+      // just hands them a good card: tested, it made Normal worse and games drag on.)
+      if (danger || zoneOf(nx, s) === 'faceUp') {
+        const stopper = ranks.find((r) => beatChance(s, p, q, VALUE[r], level) === 0);
+        if (stopper && (danger || VALUE[stopper] - VALUE[ranks[0]] <= 3)) return play(normal[stopper]);
+      }
+      return play(normal[ranks[0]]);
+    }
+
+    // hard: score every option = harm to the next player - what it costs us
+    const lowest = VALUE[ranks[0]];
+    let best = ranks[0], bestU = -Infinity;
+    for (const r of ranks) {
+      const v = VALUE[r], n = normal[r].length;
+      const stuck = 1 - beatChance(s, p, q, v, level);
+      const pileAfter = s.pile.length + n;
+      // a pickup hurts more when the pile is big and full of low cards (they fall behind)
+      // weights from bot-vs-bot tests (2026-12-06): only chase a pickup when they're close to winning,
+      // or their cards are on show; chasing it otherwise wasted our good cards and lost more games
+      const harm = stuck * pileAfter * (1 + stuckRisk(v)) * (danger ? 1 : zoneOf(nx, s) !== 'hand' ? 0.5 : 0);
+      // playing high now costs us: it's a card we'd want later, and leaves our low cards behind
+      const cost = (v - lowest) * 0.45 + (danger ? 0 : n * 0.05);
+      const u = harm - cost;
+      if (u > bestU) { bestU = u; best = r; }
+    }
+    return play(normal[best]);
   }
 
   // ---------------------------------------------------------------- Views
@@ -1168,7 +1322,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     };
   }
 
-  const Engine = { newGame, apply, botAction, viewFor, playable, canPlayCard,
+  const Engine = { BOT_LEVELS, newGame, apply, botAction, viewFor, playable, canPlayCard,
                    canEndTurn, canPickUp, canDraw, VALUE, MIN_PLAYERS, MAX_PLAYERS, TABLE_CARDS, START_HAND };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
@@ -1959,6 +2113,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   function renderSeats(v, fresh) {
     const box = $('seats');
     box.innerHTML = '';
+    $('ringLayer').innerHTML = '';
     const n = v.players.length;
     const seats = SEATS[n] || SEATS[4];
     const changes = []; // shadow hands whose card count changed
@@ -1976,9 +2131,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       rail.style.setProperty('--offx', (pos.x - 50) * 0.6 + 'cqw');
       rail.style.setProperty('--offy', (pos.y - 50) * 0.6 + 'cqh');
       if (v.phase === 'play' && v.turn === i && !mine) rail.classList.add('turn');
-      // Slide the cards into view when that player is playing from the table.
-      const onTable = p.handCount === 0 && v.deckCount === 0;
-      if (mine && onTable) rail.classList.add('raised'); // others' rows stay put (and so does yours while picking face-ups)
+      // (your table row used to slide up when playing from it; the user wants it to stay put, 2026-12-06)
 
       const slots = Math.max(p.hidden.length, p.faceUp.length, Engine.TABLE_CARDS);
       for (let k = 0; k < slots; k++) {
@@ -2004,9 +2157,19 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 
       if (!mine) { // their name badge: first 2 letters, in the room's colours; lit up on their turn
         const badge = document.createElement('div');
-        badge.className = 'badge' + (Math.sin(pos.rot * Math.PI / 180) < -0.1 ? ' far' : ''); // 'far' = other end, so it sits at the top of the screen
+        badge.className = 'badge' + (pos === SEAT_POS.top ? ' mid' : Math.sin(pos.rot * Math.PI / 180) < -0.1 ? ' far' : ''); // 'far' = other end, so it sits at the top of the screen; 'mid' = top player: centred between their cards and the deck
         badge.textContent = initials(p.name);
         rail.appendChild(badge);
+      }
+      { // ring token (trial, html.ringBadges): everyone incl. me, round the pile toward their seat; lit on their turn
+        const tb = $('table'), W = tb.clientWidth || 1, H = tb.clientHeight || 1;
+        const dx = (pos.x - 50) * W / 100, dy = (pos.y - 50) * H / 100, len = Math.hypot(dx, dy) || 1;
+        const tok = document.createElement('div');
+        tok.className = 'ringTok' + (v.phase === 'play' && v.turn === i ? ' turn' : '');
+        tok.style.setProperty('--ux', (dx / len).toFixed(4));
+        tok.style.setProperty('--uy', (dy / len).toFixed(4));
+        tok.textContent = mine ? (net ? initials(p.name) : 'P' + (i + 1)) : initials(p.name); // single player: P1 (me), P2, P3...
+        $('ringLayer').appendChild(tok);
       }
       if (!mine) { // faint shadow of their hand
         const sh = document.createElement('div');
@@ -2617,6 +2780,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 
     // 1. The deck is just there in the middle of the table; a short beat, then the deal.
     const C = makeStack(0, INTRO_LAYERS);
+    C.style.rotate = 'var(--deckRot, 90deg)'; // deals lying long ways, already turned like the deck (user, 2026-12-06)
+    C.style.setProperty('--rot', 'var(--deckRot, 90deg)'); // its shadow matches that turn
     await sleep(450);
 
     // 2. Deal: face-downs one per player per cycle, then the six hand cards.
@@ -2666,8 +2831,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 
     // 3. The leftover deck slides up to its spot, turning sideways.
     C.classList.add('toDeck');
-    C.style.translate = '0px -33cqh'; // from the middle (50cqh) up to the deck spot (17cqh)
-    C.style.rotate = '90deg';
+    C.style.translate = 'calc(var(--deckX, 50cqw) - 50cqw) calc(var(--deckY, 22cqh) - 50cqh)'; // from the middle to the deck spot
+    C.style.rotate = 'var(--deckRot, 90deg)';
     await sleep(680);
 
     // The real deck takes over; bots pull their face-up picks out of their hands
@@ -3538,8 +3703,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (!players.some((p) => p.id === Net.myId)) players.unshift({ id: Net.myId, name: myName() });
     for (let b = 1; players.length < 4; b++) players.push({ id: 'bot' + b, name: 'Bot ' + b, isBot: true });
     const meta = { host: Net.myId, at: Net.SERVER_TIME, round: (net.round || 0) + 1,
-                   seed: Math.floor(Math.random() * 2147483647), players, room: winningRoom() };
-    try { await Net.put('games/' + net.code + '/meta', meta); } catch (e) { netTrouble(); return; }
+                   seed: Math.floor(Math.random() * 2147483647), players, room: winningRoom(), bots: botLevel };
+    try { await Net.put('games/' + net.code + '/meta', meta); }
+    catch (e) { // database rules without 'bots' yet: start anyway at the default level
+      delete meta.bots;
+      try { await Net.put('games/' + net.code + '/meta', meta); } catch (e2) { netTrouble(); return; }
+    }
     statGame(meta.round === 1 ? 'online' : 'rematch', meta.room);
     startRound(meta);
   }
@@ -3612,6 +3781,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // Order + names as the user listed them; the ids are the room themes in style.css.
   const ROOMS = [['vegas', 'Casino'], ['backroom', 'Saloon'], ['neon', 'Club'], ['dive', 'Bar'], ['xmas', 'Holiday']];
   var homeOpen = true, pendingVote = null, homeTimer = 0;
+  // Bot difficulty picker (room page): saved on this phone; the host's pick goes to everyone online
+  var botLevel = 'normal';
+  try { const v = localStorage.getItem('champaign.bots'); if (Engine.BOT_LEVELS.includes(v)) botLevel = v; } catch (e) { /* ignore */ }
+  function showBotLevel() { document.querySelectorAll('#botRow button').forEach((b) => b.classList.toggle('on', b.dataset.lv === botLevel)); }
+  document.querySelectorAll('#botRow button').forEach((b) => { b.onclick = () => { botLevel = b.dataset.lv; showBotLevel(); try { localStorage.setItem('champaign.bots', botLevel); } catch (e) { /* ignore */ } }; });
+  showBotLevel();
   $('table').classList.add('under'); // the menu covers the table from the start
   ROOMS.forEach(([id, label], i) => {
     const b = document.createElement('button');
@@ -3761,7 +3936,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     $('table').classList.remove('tantrumOn', 'zoomed', 'dealIntro');
     $('winScreen').classList.remove('early');
     winReady = false;
-    S = Engine.newGame(defs || PLAYERS, rng);
+    // bot difficulty: online = the host's pick (in the game info, same on every phone); solo = yours
+    S = Engine.newGame(defs || PLAYERS, rng, { botLevel: net && net.meta ? net.meta.bots || 'normal' : botLevel });
     seenSeq = 0; selected = []; lastTurnSeq = 0;
     playIntro();
   }
