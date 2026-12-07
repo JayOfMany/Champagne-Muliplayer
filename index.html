@@ -269,6 +269,10 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 #home::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background-image: var(--feltGrain); background-size: 200px 200px; mix-blend-mode: overlay; opacity: .4; }
 #home[hidden] { display: none; }
+/* Phone flashing fix: the menu is solid, so its grain blends only with itself (not with the moving
+   table under it), and once it fully covers the table the table stops drawing. Looks the same. */
+#home { isolation: isolate; }
+#table.under > :not(#home):not(#netToast) { visibility: hidden; }
 #home.gone { opacity: 0; pointer-events: none; }
 /* title between two double gold rules, a small diamond at each end (the user's pick: mockup C) */
 #homeTitle { position: absolute; left: 6cqw; right: 6cqw; top: 10cqh; margin: 0; padding: 3.2cqh 0; text-align: center; z-index: 2;
@@ -284,7 +288,8 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 .page { position: absolute; left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 #pgMain { top: 37cqh; gap: 2.6cqh; }
 #pgRooms { top: calc(4cqh + 1.2cqw); bottom: 0; gap: 1.2cqh; } /* solo: "Pick a room" sits level with ‹ Back */
-#home:is([data-mode="host"], [data-mode="join"]) #pgRooms { top: calc(4cqh + 10cqw); } /* online card goes just under ‹ Back */
+#home:is([data-mode="host"], [data-mode="join"]) #pgRooms { top: calc(4cqh + 10cqw); }
+#home[data-mode="switch"] #pgRooms { top: calc(4cqh + 9cqw); } /* the long "Everyone pick a room · 1/2" goes under ‹ Back, not over it */ /* online card goes just under ‹ Back */
 #home[data-mode="main"] #pgMain, #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms { pointer-events: auto; }
 /* every card waits below the screen; the showing page's cards glide up one after another */
 .page > :is(.hcard, .pick), #rooms > .hcard { transform: translateY(115cqh);
@@ -626,10 +631,10 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 #btnReady:active { translate: 0 2px; }
 
 /* ------------------------------------------------------------- Win screen */
-#winScreen { position: absolute; inset: 0; background: rgba(10,1,2,.65); display: grid; place-items: center; z-index: 150; }
+#winScreen { position: absolute; inset: 0; background: rgba(10,1,2,.65); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; z-index: 150; }
 #winScreen[hidden] { display: none; }
-#winScreen .box { text-align: center; }
-#winScreen h1 { font-family: var(--vegas); font-weight: 400; color: var(--gold); font-size: 18cqw; line-height: 1.05; margin: 0 4cqw .45em; }
+#winScreen .box { text-align: center; width: 100%; min-width: 0; } /* full width, so a long name can be measured and shrunk */
+#winScreen h1 { font-family: var(--vegas); font-weight: 400; color: var(--gold); font-size: 18cqw; line-height: 1.05; margin: 0 4cqw .45em; white-space: pre; } /* long names: ui.js shrinks it to fit */
 /* Win: the winner's name drops in from the top (no wobble), holds, shrinks to its size.
    .early = while the losers' tantrum plays: table not darkened yet, no Rematch? button.
    Then the table darkens and Rematch? pops in. */
@@ -1839,7 +1844,16 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     }
     $('winScreen').hidden = !(v.phase === 'over' && winReady);
     if (v.phase === 'over') {
-      $('winText').textContent = v.winner === ME ? 'You win!' : v.players[v.winner].name + ' wins';
+      // long names: "wins" drops to its own line and the text shrinks to fit the screen
+      const wt = v.winner === ME ? 'You win!' : v.players[v.winner].name + (v.players[v.winner].name.length > 4 ? '\nwins' : ' wins');
+      const wEl = $('winText');
+      if (wEl.textContent !== wt || wEl.dataset.fit !== '1') {
+        wEl.textContent = wt; wEl.style.fontSize = ''; wEl.dataset.fit = '';
+        if (wEl.clientWidth) { // shown: shrink only if the longest line is wider than the screen
+          if (wEl.scrollWidth > wEl.clientWidth) wEl.style.fontSize = (parseFloat(getComputedStyle(wEl).fontSize) * wEl.clientWidth / wEl.scrollWidth * 0.97) + 'px';
+          wEl.dataset.fit = '1';
+        }
+      }
       rematchLabel();
     }
   }
@@ -2162,7 +2176,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       el.onpointerdown = handDown;
       hand.appendChild(el);
     });
-    hand._layout = L;
+    hand._layout = L; hand._pos = null;
   }
 
   // Fan the hand: spread out, slightly turned, outer cards a little lower.
@@ -2205,6 +2219,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       for (let k = 0; k < i; k++) pos[k] = Math.min(L.xs[k], fx - gap - (i - 1 - k) * ls);
       for (let k = i + 1; k < n; k++) pos[k] = Math.max(L.xs[k], fx + gap + (k - i - 1) * rs);
     }
+    hand._pos = pos; // where each card shows now (handIndexAt picks by what you see)
     cards.forEach((el, k) => {
       el.classList.toggle('focus', k === i);
       el.classList.remove('grouped');
@@ -2242,7 +2257,10 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (!L || !L.n) return 0;
     const rel = x - hand.getBoundingClientRect().left;
     let best = 0;
-    L.xs.forEach((cx, k) => { if (Math.abs(cx - rel) < Math.abs(L.xs[best] - rel)) best = k; });
+    // nearest card as it shows NOW (the held one opened up), so a finger resting on the held card
+    // stays on it when lifting, instead of snapping to a neighbour's old spot
+    const xs = hand._pos && hand._pos.length === L.n ? hand._pos : L.xs;
+    xs.forEach((cx, k) => { if (Math.abs(cx - rel) < Math.abs(xs[best] - rel)) best = k; });
     return best;
   }
 
@@ -3030,7 +3048,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     const frames = twice
       ? [{ opacity: 1 }, { opacity: low, offset: .15 }, { opacity: .9, offset: .35 }, { opacity: low + .1, offset: .5 }, { opacity: 1 }]
       : [{ opacity: 1 }, { opacity: low, offset: .25 }, { opacity: low, offset: .45 }, { opacity: 1 }];
-    document.querySelectorAll('.cl.' + which).forEach((b) => b.animate(frames, { duration: twice ? 1100 : 800 + Math.random() * 500, easing: 'ease-in-out' }));
+    if (!homeOpen) document.querySelectorAll('.cl.' + which).forEach((b) => b.animate(frames, { duration: twice ? 1100 : 800 + Math.random() * 500, easing: 'ease-in-out' }));
     clubDipTimer = setTimeout(clubDip, 1500 + Math.random() * 3500);
   }
   function clubColours(c) { // card edge lines + tint, badge / button glow
@@ -3051,18 +3069,24 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (instant) { show.style.transition = hide.style.transition = 'none'; }
       show.classList.add('on'); hide.classList.remove('on');
       if (instant) { show.getBoundingClientRect(); show.style.transition = hide.style.transition = ''; }
+      // once faded out, drop the old picture so the phone isn't holding 12 full-size layers
+      setTimeout(() => { if (!hide.classList.contains('on')) hide.style.background = 'none'; }, instant ? 0 : CLUB_FADE + 100);
     });
     clubColours(CLUB[i]); // accents glide along with the lights (registered colours, style.css)
   }
   function clubLights(theme) {
-    clearInterval(clubTimer); clearTimeout(clubDipTimer); clubTimer = 0;
+    clearTimeout(clubTimer); clearTimeout(clubDipTimer); clubTimer = 0;
     if (theme !== 'neon') { // other rooms use their own theme colours
       ['--rimTop', '--rimBot', '--cardTint', '--glow', '--glowRGB'].forEach((p) => document.documentElement.style.removeProperty(p));
       return;
     }
     clubShow(0, true); // always opens on Classic
-    clubTimer = setInterval(() => { if (!document.hidden) clubShow((clubNow + 1) % CLUB.length); }, CLUB_STAY + CLUB_FADE);
+    clubTimer = setTimeout(clubNext, CLUB_STAY); // first fade right after the first stay
     clubDipTimer = setTimeout(clubDip, 2000);
+  }
+  function clubNext() { // paused while the menu covers the table (nothing to see; saves the phone)
+    if (!document.hidden && !homeOpen) clubShow((clubNow + 1) % CLUB.length);
+    clubTimer = setTimeout(clubNext, CLUB_STAY + CLUB_FADE);
   }
 
   function setTheme(name) {
@@ -3180,7 +3204,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (!ETCH || e.button || revealBusy || !ETCH_WOOD[document.documentElement.dataset.theme]) return;
     if ($('table').classList.contains('dealIntro')) return;
     // cards, buttons and the pile (when it can be picked up) keep their own taps; the pile's big empty box is carvable
-    if (e.target.closest('.card, button, input, label, #deck, #pile.pickable, .istack, #home, #winScreen')) return;
+    if (e.target.closest('.card, button, input, label, #deck:has(.card), #pile.pickable, .istack, #home, #winScreen')) return;
     etchFit();
     etchNow = [etchPoint(e)];
     window.addEventListener('pointermove', etchMove);
@@ -3505,6 +3529,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // Order + names as the user listed them; the ids are the room themes in style.css.
   const ROOMS = [['vegas', 'Casino'], ['backroom', 'Saloon'], ['neon', 'Club'], ['dive', 'Bar'], ['xmas', 'Holiday']];
   var homeOpen = true, pendingVote = null, homeTimer = 0;
+  $('table').classList.add('under'); // the menu covers the table from the start
   ROOMS.forEach(([id, label], i) => {
     const b = document.createElement('button');
     b.className = 'hcard rcard'; b.dataset.room = id; b.style.setProperty('--i', i + 1);
@@ -3531,6 +3556,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     h.classList.remove('gone');
     h.getBoundingClientRect(); // lay out the hidden spots first, so the cards slide in from there
     homePage('main');
+    coverSoon();
   }
   // "Switch room" on the win screen: the room cards over the table (solo: tap = play there;
   // online: everyone taps one, then the host deals in the winner). ‹ Back = back to the win screen.
@@ -3544,10 +3570,16 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     h.classList.remove('gone');
     h.getBoundingClientRect();
     homePage(net ? 'switch' : 'solo');
+    coverSoon();
   }
+  // once the menu has faded in over the table, stop drawing the table under it (style.css #table.under)
+  var coverTimer = 0;
+  function coverSoon() { clearTimeout(coverTimer); coverTimer = setTimeout(() => { if (homeOpen) $('table').classList.add('under'); }, 900); }
   function closeHome() {
     if (!homeOpen) return;
     homeOpen = false; switching = false;
+    clearTimeout(coverTimer); $('table').classList.remove('under');
+    clubLights(document.documentElement.dataset.theme); // club: start cycling the moment the room shows
     $('home').dataset.mode = 'start'; // the cards drop away...
     $('home').classList.add('gone');  // ...then the menu fades off the table
     clearTimeout(homeTimer);
@@ -3626,6 +3658,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   };
   $('leaveStay').onclick = () => { $('leaveAsk').hidden = true; };
   $('leaveGo').onclick = () => { $('leaveAsk').hidden = true; openHome(); };
+  // tapping anywhere outside the box = Stay (that tap only closes the box)
+  document.addEventListener('pointerdown', (e) => {
+    if ($('leaveAsk').hidden || e.target.closest('#leaveAsk, #menuBtn')) return;
+    e.preventDefault(); e.stopPropagation();
+    $('leaveAsk').hidden = true;
+  }, true);
 
   // ---------------------------------------------------------------- Start
   function newGame(defs, rng) {
@@ -3654,7 +3692,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // Tapping empty table or pressing Esc drops the floated cards.
   document.addEventListener('click', (e) => {
     if (!selected.length || Date.now() - lastGestureEnd < 400) return;
-    if (e.target.closest('.card, button, #deck, #pile')) return;
+    if (e.target.closest('.card, button, #deck:has(.card), #pile')) return;
     selected = []; render();
   });
   document.addEventListener('keydown', (e) => {
