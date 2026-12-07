@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Champaign</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Limelight&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Limelight&family=Rye&family=Monoton&family=Permanent+Marker&family=Berkshire+Swash&display=swap');
 /* Champaign — portrait phone table (layout from the mockup).
    Everything is sized from the table box: cqw = % of table width, cqh = % of table height. */
 :root {
@@ -14,6 +14,13 @@
   --slip: #7ff;
   --vegas: 'Limelight', Georgia, serif; /* classy Vegas marquee for any game text */
 }
+/* Each room's own font (2026-12-07), on its room card and for that room's game text (--vegas).
+   The title / menu pages always keep the Casino font (Limelight), the look they were built on. */
+html[data-theme="backroom"], .rcard[data-room="backroom"] { --vegas: 'Rye', Georgia, serif; }             /* Saloon */
+html[data-theme="neon"], .rcard[data-room="neon"] { --vegas: 'Monoton', Georgia, serif; }                 /* Club */
+html[data-theme="dive"], .rcard[data-room="dive"] { --vegas: 'Permanent Marker', Georgia, serif; }        /* Bar */
+html[data-theme="xmas"], .rcard[data-room="xmas"] { --vegas: 'Berkshire Swash', Georgia, serif; }         /* Holiday */
+#home, .rcard[data-room="vegas"] { --vegas: 'Limelight', Georgia, serif; }
 /* Accent colours are registered as colours so they can fade (club lights in the neon room:
    badges, menu button, turn rings, card edge lines + tint glide to the next combo, 2s) */
 @property --glow { syntax: '<color>'; inherits: true; initial-value: #ff6ec4; }
@@ -357,11 +364,17 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
   box-shadow: 0 -1.1cqw 0 rgba(20,10,5,.35), 0 0 0 1px rgba(0,0,0,.5); } /* same crisp shadow as the menu cards (shows above: that's the card underneath) */
 .rcard + .rcard { margin-top: calc(var(--step) - 48.6cqw); }
 .rcard:active { translate: none; box-shadow: 0 -1.1cqw 0 rgba(20,10,5,.35), 0 0 0 1px rgba(0,0,0,.5); }
-.rcard::before { inset: 1.4cqw 1.4cqw -2cqw; border-radius: 2.4cqw 2.4cqw 0 0; border: 1.5px solid rgba(242,207,107,.85); border-bottom: 0; z-index: 3; }
+/* each room card's lines + name use that room's accent (same as its --glowRGB) */
+.rcard { --acc: 242,207,107; }
+.rcard[data-room="neon"] { --acc: 255,110,196; }
+.rcard[data-room="dive"] { --acc: 255,160,64; }
+.rcard[data-room="backroom"] { --acc: 255,210,122; }
+.rcard[data-room="xmas"] { --acc: 255,210,90; }
+.rcard::before { inset: 1.4cqw 1.4cqw -2cqw; border-radius: 2.4cqw 2.4cqw 0 0; border: 1.5px solid rgba(var(--acc),.85); border-bottom: 0; z-index: 3; }
 .rcard::after { content: ""; position: absolute; inset: 2.8cqw 2.8cqw -2cqw; border-radius: 1.6cqw 1.6cqw 0 0; pointer-events: none;
-  border: 1px solid rgba(242,207,107,.5); border-bottom: 0; z-index: 3; }
+  border: 1px solid rgba(var(--acc),.5); border-bottom: 0; z-index: 3; }
 .rname { position: absolute; left: 0; right: 0; top: 14.4cqw; transform: translateY(-50%); z-index: 2; text-align: center;
-  font: 400 7.4cqw/1 var(--vegas); color: var(--gold); text-shadow: 0 .5cqw 0 rgba(0,0,0,.7), 0 0 3cqw rgba(0,0,0,.8); }
+  font: 400 7.4cqw/1 var(--vegas); color: rgb(var(--acc, 255,213,74)); text-shadow: 0 .5cqw 0 rgba(0,0,0,.7), 0 0 3cqw rgba(0,0,0,.8); }
 .voters { position: absolute; right: 5cqw; top: 14.4cqw; transform: translateY(-50%); z-index: 4; display: flex; gap: .8cqw; }
 .rcard.voted::before { border-color: var(--gold); border-width: 2.5px; box-shadow: 0 0 2.5cqw rgba(255,213,74,.6), inset 0 0 2.5cqw rgba(255,213,74,.35); }
 
@@ -1981,6 +1994,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 
     const me = v.players[ME];
     $('btnReady').hidden = revealBusy || !(v.phase === 'setup' && !me.ready);
+    if (!$('btnReady').hidden) fitReady();
     $('btnReady').disabled = me.faceUp.length !== Engine.TABLE_CARDS;
     if (fresh.some((e) => e.t === 'win')) {
       // The winner's name drops in first (table not darkened yet, so the tantrum shows),
@@ -3198,9 +3212,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     { name: 'Ocean',   top: [70, 140, 255], side: [40, 220, 255], bot: [170, 90, 255] },
     { name: 'Jungle',  top: [60, 255, 140], side: [255, 200, 60], bot: [40, 200, 255] },
   ];
-  // the user's picks from the mockup (2026-12-05): stay 2s, fade 2s (CLUB_FADE = style.css accents transition too),
-  // edge blur 2 (club only: the other rooms keep --ts), strength 120%
-  const CLUB_STAY = 2000, CLUB_FADE = 2000, CLUB_SOFT = '2%', CLUB_STRENGTH = 1.2;
+  // the user's picks from the mockup (2026-12-05): edge blur 2 (club only: the other rooms keep --ts), strength 120%.
+  // Timing (2026-12-07): a new colour every 2s = stay 1s + fade 1s (was 2s + 2s). Accents still step 16 times per fade.
+  const CLUB_STAY = 1000, CLUB_FADE = 1000, CLUB_SOFT = '2%', CLUB_STRENGTH = 1.2;
   var clubNow = 0, clubTimer = 0, clubDipTimer = 0;
   // The lights are DRAWN on 2 canvases: #clubFloor (on the table, under the cards) and #clubLight
   // (over the cards). Was 12 stacked CSS layers cross-fading, which ran some phones (Galaxy S26 Ultra)
@@ -3363,6 +3377,16 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     clubTimer = setTimeout(clubNext, CLUB_STAY + CLUB_FADE);
   }
 
+  // "Ready?" must fit inside its round button whatever the room's font: shrink it (never grow) so the
+  // word is at most 78% of the circle's width. Re-checked once the room's font has loaded.
+  function fitReady() {
+    const b = $('btnReady');
+    b.style.fontSize = '';
+    const r = document.createRange(); r.selectNodeContents(b);
+    const w = r.getBoundingClientRect().width, room = b.clientWidth * 0.78;
+    if (w > room && w > 0) b.style.fontSize = (parseFloat(getComputedStyle(b).fontSize) * room / w) + 'px';
+  }
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (!$('btnReady').hidden) fitReady(); });
   function setTheme(name) {
     if (!THEMES.includes(name)) name = THEMES[0];
     const moved = document.documentElement.dataset.theme !== name;
