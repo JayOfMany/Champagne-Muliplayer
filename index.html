@@ -59,10 +59,10 @@ html, body {
 #stringLight { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: layout paint style; }
 #etch { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* table carvings */
 /* Club doodles (TEST, ui.js "Club doodles"): the saved doodle picture, stretched over the table; Club only */
-#doodle, #doodleLive { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
-#doodleLive { opacity: .72; } /* the line being drawn: same fade as ui.js DOODLE_FADE */
+#doodle, #doodleLive, .doodleRe { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+#doodleLive, .doodleRe { opacity: .72; } /* the line being drawn (.doodleRe = another player's, online): same fade as ui.js DOODLE_FADE */
 /* Club = black table + doodles (normal Club again, 2026-12-07; the wood below in the neon block is overridden) */
-html.clubDoodle[data-theme="neon"] :is(#doodle, #doodleLive) { display: block; }
+html.clubDoodle[data-theme="neon"] :is(#doodle, #doodleLive, .doodleRe) { display: block; }
 /* Club table: black and white square tiles (each about one card wide, 23cqw; big version was 37cqw / 74cqw cell / 18.5cqw offset).
    Pattern cell = 2x2 tiles (TL white, TR black). Offset so the table centre sits in a black tile.
    Old plain black: --floor: #0e0d11 */
@@ -3857,9 +3857,9 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // Pen tip = a rounded rectangle held at a fixed slant (like a chisel paint pen), stamped every pixel
   // along the line: thick going one way, thinner the other. (Was a round tip.)
   const NIB_ANGLE = -0.5, NIB_THIN = 0.42; // slant (radians) and thickness as a share of the width
-  function penSeg(a, b, w) { // one rough bit of line on the live canvas
-    const ctx = live.getContext('2d'), j = () => (Math.random() * 2 - 1) * 0.7; // tiny wobble
-    ctx.fillStyle = penColor;
+  function penSeg(a, b, w, ctx, col) { // one rough bit of line (on the live canvas unless given another)
+    ctx = ctx || live.getContext('2d'); const j = () => (Math.random() * 2 - 1) * 0.7; // tiny wobble
+    ctx.fillStyle = col || penColor;
     const ax = a.x + j(), ay = a.y + j(), bx = b.x + j(), by = b.y + j();
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay))), h = w * NIB_THIN, rr = Math.min(h / 2, 1.6);
     ctx.save();
@@ -3884,6 +3884,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     const target = 8.5 * penSize * Math.max(0.55, Math.min(1.15, 1.2 - speed * 0.35)); // fast = thinner
     stroke.w += (target - stroke.w) * 0.35;                       // eased, so the width swells and thins smoothly
     penSeg(last, pt, stroke.w); stroke.last = pt;
+    if (stroke.pts.length < 1500) stroke.pts.push([Math.round(pt.x), Math.round(pt.y), Math.round(stroke.w * 10) / 10, Math.round(pt.t - stroke.t0)]);
   }
   function matUp() {
     window.removeEventListener('pointermove', matMove);
@@ -3891,18 +3892,49 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     window.removeEventListener('pointercancel', matUp);
     if (!stroke) return;
     lastGestureEnd = Date.now(); // not a "tap empty table"
+    doodleSend(stroke);
     stroke = null;
     const ctx = mat.getContext('2d'); // press the finished line into the mat, faded
     ctx.globalAlpha = DOODLE_FADE; ctx.drawImage(live, 0, 0); ctx.globalAlpha = 1;
     live.getContext('2d').clearRect(0, 0, MAT_W, MAT_H);
-    clearTimeout(matSaveT); // save a moment after the last line (not on every line while scribbling)
+    matSaveSoon();
+  }
+  function matSaveSoon() { // save a moment after the last line (not on every line while scribbling)
+    clearTimeout(matSaveT);
     matSaveT = setTimeout(() => { try { localStorage.setItem(MAT_KEY, mat.toDataURL('image/png')); } catch (e) { /* phone storage full: skip */ } }, 800);
+  }
+  // Online (2026-12-08): each finished line goes to the others in the game (games/CODE/rN/doodle, like carvings)
+  // and is re-drawn there at the speed it was drawn (max ~2.5s) on its own layer, then pressed into THAT phone's
+  // saved mat -- so everyone's lines stay on every phone's Club wall across games. pts = [x, y, width, ms] in mat px.
+  function doodleSend(s) {
+    if (!net || !net.base || !s || !s.pts.length) return;
+    Net.post(net.base + '/doodle', { by: Net.myId, c: penColor, pts: s.pts }).catch(() => {});
+  }
+  function doodleReplay(d) {
+    if (!d || d.by === Net.myId || !Array.isArray(d.pts) || !d.pts.length || typeof d.c !== 'string') return;
+    if (!CLUB_DOODLE || document.documentElement.dataset.theme !== 'neon') return; // drawn in the Club only
+    doodleInit();
+    if (!mat) return;
+    const cv = document.createElement('canvas'); cv.className = 'doodleRe'; cv.width = MAT_W; cv.height = MAT_H;
+    live.after(cv);
+    const ctx = cv.getContext('2d'), pts = d.pts.map(([x, y, w, t]) => ({ x, y, w, t }));
+    const speed = Math.max(1, pts[pts.length - 1].t / 2500), start = performance.now();
+    penSeg(pts[0], { x: pts[0].x + 0.1, y: pts[0].y }, pts[0].w, ctx, d.c); // the first dab
+    let i = 1;
+    const tick = (now) => {
+      const el = (now - start) * speed;
+      while (i < pts.length && pts[i].t <= el) { penSeg(pts[i - 1], pts[i], pts[i].w, ctx, d.c); i++; }
+      if (i < pts.length) { requestAnimationFrame(tick); return; }
+      const m = mat.getContext('2d'); m.globalAlpha = DOODLE_FADE; m.drawImage(cv, 0, 0); m.globalAlpha = 1; // pressed into the mat
+      cv.remove(); matSaveSoon();
+    };
+    requestAnimationFrame(tick);
   }
   $('table').addEventListener('pointerdown', (e) => {
     if (e.button || !doodleOn() || !mat) return;
     if (e.target.closest('.card, button, input, label, #deck:has(.card), #pile.pickable, .istack, #home, #winScreen')) return; // same as carving
     const pt = matPoint(e);
-    stroke = { last: pt, w: 8 * penSize };
+    stroke = { last: pt, w: 8 * penSize, t0: pt.t, pts: [[Math.round(pt.x), Math.round(pt.y), 8 * penSize, 0]] };
     penSeg(pt, { x: pt.x + 0.1, y: pt.y }, 8 * penSize); // a dab for a tap
     window.addEventListener('pointermove', matMove);
     window.addEventListener('pointerup', matUp);
@@ -4089,7 +4121,11 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     b.disabled = false;
   }
   function netLeave() {
-    if (net) { net.stops.concat(net.lobbyStops).forEach((f) => f()); }
+    if (net) {
+      net.stops.concat(net.lobbyStops).forEach((f) => f());
+      clearInterval(net.beat);
+      Net.del('games/' + net.code + '/lobby/joins/' + Net.myId).catch(() => {}); // out of the room's list
+    }
     net = null;
     ME = 0;
     showLobby();
@@ -4108,7 +4144,9 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         if (data === null) delete o[keys[keys.length - 1]]; else o[keys[keys.length - 1]] = data;
       }
       // who's in: in the order they joined (the host first), up to the seat limit
-      net.joins = Object.values(net.lobby.joins || {}).filter((j) => j && j.id)
+      const all = Object.values(net.lobby.joins || {}).filter((j) => j && j.id);
+      const newest = Math.max(0, ...all.map((j) => j.at || 0));
+      net.joins = all.filter((j) => (j.at || 0) >= newest - JOIN_FRESH) // only phones still here (see JOIN_BEAT)
         .sort((a, b) => (a.at || 0) - (b.at || 0)).slice(0, Engine.MAX_PLAYERS)
         .map((j) => ({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) }));
       net.votes = net.lobby.vote || {};
@@ -4131,16 +4169,50 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     hostStartRound();
   }
   const putJoin = () => Net.put('games/' + net.code + '/lobby/joins/' + Net.myId, { id: Net.myId, name: myName(), at: Net.SERVER_TIME });
+  // Host games stay open for good now, so the join list would keep everyone who ever joined. Each phone in
+  // the room re-stamps its join every minute (JOIN_BEAT); only joins stamped in the last JOIN_FRESH count as
+  // "in" (compared with the newest stamp, so phone clocks don't matter). Leaving removes your join at once.
+  const JOIN_BEAT = 60 * 1000, JOIN_FRESH = 3 * 60 * 1000;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && net && net.beat) putJoin().catch(() => {}); }); // back on the page: stamp at once
+  function joinBeat() { // after the first putJoin
+    clearInterval(net.beat);
+    net.beat = setInterval(() => { if (net && !document.hidden) putJoin().catch(() => {}); }, JOIN_BEAT);
+  }
+  // Keeping your game (2026-12-08): this phone remembers the game it hosts. Backing out and tapping
+  // "Host a game" again, or opening your own invite link, takes you back into THE SAME game (same code,
+  // same players still joined) instead of making a new one -- so "Start a new game" brings everyone along.
+  // 2026-12-08: kept for good (no time limit): every phone has its own host game + code, used every time it invites.
+  const HOST_KEY = 'champaign.hosting';
+  const hostSave = (code) => { try { localStorage.setItem(HOST_KEY, JSON.stringify({ code, at: Date.now() })); } catch (e) { /* ignore */ } };
+  function hostSaved() {
+    try { const s = JSON.parse(localStorage.getItem(HOST_KEY) || 'null'); if (s && s.code) return s.code; } catch (e) { /* ignore */ }
+    return null;
+  }
+  async function resumeHost(code, meta) { // back into my own game as its host
+    net = { mode: 'host', code, round: meta.round || 0, meta: meta.players && meta.players.length ? meta : null, joins: [], stops: [], lobbyStops: [] };
+    hostSave(code);
+    await putJoin(); joinBeat();
+    listenLobby(code);
+    showLobby();
+  }
   async function hostGame() {
     netLeave();
     setNetStatus('Making a game…');
     try {
+      const old = hostSaved();
+      if (old) { // the game I was hosting: still mine? then go back into it
+        await Net.ready();
+        const m = await Net.get('games/' + old + '/meta').catch(() => null);
+        if ($('home').dataset.mode !== 'host') return;
+        if (m && m.host === Net.myId) { await resumeHost(old, m); return; }
+      }
       let code;
       for (let k = 0; k < 5; k++) { code = Net.newCode(); if (!(await Net.get('games/' + code + '/meta'))) break; }
       await Net.put('games/' + code + '/meta', { host: Net.myId, at: Net.SERVER_TIME, round: 0, players: [] });
       if ($('home').dataset.mode !== 'host') return; // went back while it was being made
       net = { mode: 'host', code, round: 0, joins: [], stops: [], lobbyStops: [] };
-      await putJoin();
+      hostSave(code);
+      await putJoin(); joinBeat();
       listenLobby(code);
       showLobby();
     } catch (e) { setNetStatus("Can't reach the server — check your signal"); }
@@ -4150,7 +4222,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     if (!net || net.mode !== 'host') return;
     const players = net.joins.slice(0, Engine.MAX_PLAYERS).map((j) => ({ id: j.id, name: j.name }));
     if (!players.some((p) => p.id === Net.myId)) players.unshift({ id: Net.myId, name: myName() });
-    for (let b = 1; players.length < 4; b++) players.push({ id: 'bot' + b, name: 'Bot ' + b, isBot: true });
+    for (let b = 1; players.length < 4; b++) players.push({ id: 'bot' + b, name: String(players.length + 1), isBot: true }); // named by seat (2, 3, 4) like single player (2026-12-08)
     const meta = { host: Net.myId, at: Net.SERVER_TIME, round: (net.round || 0) + 1,
                    seed: Math.floor(Math.random() * 2147483647), players, room: winningRoom(), bots: botLevel };
     try { await Net.put('games/' + net.code + '/meta', meta); }
@@ -4159,6 +4231,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       try { await Net.put('games/' + net.code + '/meta', meta); } catch (e2) { netTrouble(); return; }
     }
     statGame(meta.round === 1 ? 'online' : 'rematch', meta.room);
+    hostSave(net.code);
     startRound(meta);
   }
   async function joinGame() {
@@ -4170,8 +4243,13 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     try { meta = await Net.get('games/' + code + '/meta'); } catch (e) { setNetStatus("Can't reach the server — check your signal"); return; }
     if (!meta) { setNetStatus('No game with code ' + code); return; }
     if ($('home').dataset.mode !== 'join') return;
+    if (meta.host === Net.myId) { // my own game (e.g. I tapped my own invite link): back in as its host
+      homePage('host');
+      try { await resumeHost(code, meta); } catch (e) { netTrouble(); }
+      return;
+    }
     net = { mode: 'guest', code, round: 0, joins: [], stops: [], lobbyStops: [] };
-    try { await putJoin(); } catch (e) { netTrouble(); return; }
+    try { await putJoin(); joinBeat(); } catch (e) { netTrouble(); return; }
     if (pendingVote) castVote(pendingVote); // a room tapped before joining
     const onMeta = (m) => {
       if (net && net.mode === 'guest' && m && m.round > net.round && m.players && m.players.some((p) => p.id === Net.myId)) startRound(m);
@@ -4300,6 +4378,14 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       else if (!p.slice(1).includes('/') && data) add(p.slice(1), data);
     }));
     net.stops.push(emoteListen());
+    { // Club doodles from the others (each arrives once; ones already there when we join are drawn too)
+      const seen = new Set();
+      net.stops.push(Net.listen(net.base + '/doodle', (p, data) => {
+        const add = (key, d) => { if (!seen.has(key)) { seen.add(key); doodleReplay(d); } };
+        if (p === '/') { if (data) Object.entries(data).forEach(([k, d]) => add(k, d)); }
+        else if (!p.slice(1).includes('/') && data) add(p.slice(1), data);
+      }));
+    }
   }
   try { $('netName').value = localStorage.getItem('champaign.netName') || ''; } catch (e) { /* ignore */ }
   $('netName').onchange = () => { myName(); if (net) putJoin().catch(() => {}); };
@@ -4324,7 +4410,8 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // room with the most votes (a tie = random among them). Only transform/opacity animate (cheap).
   // Order + names as the user listed them; the ids are the room themes in style.css.
   // Picnic stands in for the Bar for now (2026-12-07). To bring the Bar back: ['dive', 'Bar'] in its place.
-  const ROOMS = [['vegas', 'Casino'], ['backroom', 'Tavern'], /* official name since 2026-12-07 (was Saloon); id stays 'backroom' */ ['neon', 'Club'], ['picnic', 'Picnic'], ['xmas', 'Holiday']];
+  // order: Casino, Club, Picnic, Tavern (user, 2026-12-08), Holiday (Coming Soon) last
+  const ROOMS = [['vegas', 'Casino'], ['neon', 'Club'], ['picnic', 'Picnic'], ['backroom', 'Tavern'], /* official name since 2026-12-07 (was Saloon); id stays 'backroom' */ ['xmas', 'Holiday']];
   var homeOpen = true, pendingVote = null, homeTimer = 0;
   // Bots always play on Hard (the picker was removed, 2026-12-06; easy/normal still exist in engine.js)
   var botLevel = 'hard';
@@ -4467,7 +4554,8 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   $('btnSwitch').onclick = openSwitch;
   // Ask first, since going to the menu ends the game (online: drops you out of it)
   $('menuBtn').onclick = () => {
-    $('leaveWhy').textContent = net ? "You'll drop out of the online game." : "This game won't be saved.";
+    $('leaveWhy').textContent = !net ? "This game won't be saved."
+      : net.mode === 'host' ? 'Your game stays open: tap Host a game to get back in.' : "You'll drop out of the online game.";
     $('leaveAsk').hidden = false;
   };
   $('leaveStay').onclick = () => { $('leaveAsk').hidden = true; };
