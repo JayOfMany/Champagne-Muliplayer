@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Champaign</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Limelight&family=Rye&family=Monoton&family=Permanent+Marker&family=Berkshire+Swash&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Limelight&family=Fondamento&family=Monoton&family=Permanent+Marker&family=Berkshire+Swash&family=Amatic+SC:wght@700&display=swap'); /* Amatic: bold only, so every use gets the bold face */
 /* Champaign — portrait phone table (layout from the mockup).
    Everything is sized from the table box: cqw = % of table width, cqh = % of table height. */
 :root {
@@ -16,9 +16,10 @@
 }
 /* Each room's own font (2026-12-07), on its room card and for that room's game text (--vegas).
    The title / menu pages always keep the Casino font (Limelight), the look they were built on. */
-html[data-theme="backroom"], .rcard[data-room="backroom"] { --vegas: 'Rye', Georgia, serif; }             /* Saloon */
+html[data-theme="backroom"], .rcard[data-room="backroom"] { --vegas: 'Fondamento', Georgia, serif; }      /* Saloon / tavern (was Rye; user picked Fondamento 2026-12-07) */
 html[data-theme="neon"], .rcard[data-room="neon"] { --vegas: 'Monoton', Georgia, serif; }                 /* Club */
 html[data-theme="dive"], .rcard[data-room="dive"] { --vegas: 'Permanent Marker', Georgia, serif; }        /* Bar */
+html[data-theme="picnic"], .rcard[data-room="picnic"] { --vegas: 'Amatic SC', Georgia, serif; }          /* Picnic */
 html[data-theme="xmas"], .rcard[data-room="xmas"] { --vegas: 'Berkshire Swash', Georgia, serif; }         /* Holiday */
 #home, .rcard[data-room="vegas"] { --vegas: 'Limelight', Georgia, serif; }
 /* Accent colours are registered as colours so they can fade (club lights in the neon room:
@@ -57,6 +58,18 @@ html, body {
 /* moving string-light glow: its own layer, outside #felt's blended grain (moving parts in there made the light flash on redraws) */
 #stringLight { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: layout paint style; }
 #etch { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* table carvings */
+/* Club doodles (TEST, ui.js "Club doodles"): the saved doodle picture, stretched over the table; Club only */
+#doodle, #doodleLive { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+#doodleLive { opacity: .72; } /* the line being drawn: same fade as ui.js DOODLE_FADE */
+/* Club = black table + doodles (normal Club again, 2026-12-07; the wood below in the neon block is overridden) */
+html.clubDoodle[data-theme="neon"] :is(#doodle, #doodleLive) { display: block; }
+/* Club table: black and white square tiles (each about one card wide, 23cqw; big version was 37cqw / 74cqw cell / 18.5cqw offset).
+   Pattern cell = 2x2 tiles (TL white, TR black). Offset so the table centre sits in a black tile.
+   Old plain black: --floor: #0e0d11 */
+html.clubDoodle[data-theme="neon"] {
+  --floor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.35'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='.12'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.10'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='%23807c76'/%3E%3Crect x='1' y='1' width='48' height='48' rx='1.2' fill='%23e4e1da'/%3E%3Crect x='1' y='1' width='48' height='48' rx='1.2' fill='url(%23w)'/%3E%3Crect x='51' y='51' width='48' height='48' rx='1.2' fill='%23e4e1da'/%3E%3Crect x='51' y='51' width='48' height='48' rx='1.2' fill='url(%23w)'/%3E%3Crect x='51' y='1' width='48' height='48' rx='1.2' fill='%23141416'/%3E%3Crect x='51' y='1' width='48' height='48' rx='1.2' fill='url(%23b)'/%3E%3Crect x='1' y='51' width='48' height='48' rx='1.2' fill='%23141416'/%3E%3Crect x='1' y='51' width='48' height='48' rx='1.2' fill='url(%23b)'/%3E%3C/svg%3E") calc(50% - 11.5cqw) calc(50% + 11.5cqw) / 46cqw 46cqw repeat, #141416;
+  --grain: none; --grainOp: 0;
+}
 #table { touch-action: none; } /* a finger drag carves the table instead of panning the page */
 /* one per side, drawn by ui.js washLoop. 4cqw bigger than the table all round (WASH_PAD), so when a
    gust sways it the canvas's cut-off edge never slides into view (it showed as a darker line) */
@@ -111,13 +124,17 @@ html[data-theme="neon"] #clubFloor, html[data-theme="neon"] #clubLight { display
   --room: #0b0612; --tableBg: #140a1c; --swatch: #ff5fb0;
   /* the coloured lights (top, sides, below) are drawn by ui.js "Club lights" in #clubFloor / #clubLight,
      so they can cycle through colour combos; here only the wood and the plum wash */
+  /* hand-painted plum/black checker (2026-12-07; was plum wood planks). A picture made from the mockup's
+     code: 5 squares across, a dark square dead centre under "Ready?" -- kept for later:
+     --floor: url(sprites/club_checker.jpg) center / cover, #121016;
+     Now (2026-12-07): dark wood planks again, 30cqw each, one dead centre; ui.js ETCH_WOOD neon matches. */
   --floor:
-    repeating-linear-gradient(90deg, transparent 0 4.5cqw, rgba(10,0,14,.6) 4.5cqw 5.5cqw, transparent 5.5cqw 30cqw), /* centre plank 35.5–64.5cqw */
-    repeating-linear-gradient(90deg, #33223e 0 5.5cqw, #2b1c35 5.5cqw 35.5cqw, #30203e 35.5cqw 65.5cqw, #33223e 65.5cqw 90cqw);
+    repeating-linear-gradient(90deg, transparent 0 4.5cqw, rgba(6,3,2,.7) 4.5cqw 5.5cqw, transparent 5.5cqw 30cqw),
+    repeating-linear-gradient(90deg, #2a1c15 0 5.5cqw, #23170f 5.5cqw 35.5cqw, #2e2018 35.5cqw 65.5cqw, #2a1c15 65.5cqw 90cqw);
   --shade: linear-gradient(rgba(70,20,115,.14), rgba(70,20,115,.14));
   --light: none;
   --flicker: none; /* neonFlicker 9s infinite — turned off */
-  --grain: var(--woodGrain); --grainOp: .3;
+  --grain: var(--woodGrain); --grainOp: .18;
   --cardEdge: rgba(40,0,55,.34); --cardTint: rgba(255,110,210,.10); --cardDim: rgba(55,30,80,.24);
   --rimTop: rgba(255,110,190,.6); --rimBot: rgba(70,230,225,.45);
   --handShadow: #150a1c; --glow: #ff6ec4; --glowRGB: 255,110,196;
@@ -139,6 +156,30 @@ html[data-theme="dive"] {
   --rimTop: rgba(255,170,80,.5); --rimBot: rgba(255,160,70,.35);
   --handShadow: #1e1007; --glow: #ffa040; --glowRGB: 255,160,64;
 }
+/* ---- PICNIC (test, 2026-12-07; stands in for the Bar on the room page, ui.js ROOMS): blue gingham
+        blanket in daylight, no grass; leaf shade sways over everything (#dapple). Both are pictures
+        (sprites/picnic_blanket.jpg, picnic_shade.jpg), made from the mockup's code. */
+html[data-theme="picnic"] {
+  --room: #2c3a4e; --tableBg: #f1ece0; --swatch: #5b86b0;
+  --floor: url(sprites/picnic_blanket.jpg) center / cover, #f1ece0;
+  --shade: none; --light: none; --flicker: none;
+  --grain: none; --grainOp: 0;
+  --cardEdge: rgba(30,45,70,.25); --cardTint: rgba(255,240,200,.06); --cardDim: rgba(60,75,100,.12);
+  --rimTop: rgba(255,246,215,.6); --rimBot: rgba(30,45,70,.2);
+  --handShadow: #2a3a55; --glow: #f4f0e6; --glowRGB: 244,240,230; /* soft white, same as the room card (was blue, before that tomato red) */
+}
+#dapple { position: absolute; inset: -12%; pointer-events: none; z-index: 70; display: none;
+  background: url(sprites/picnic_shade.jpg) center / 100% 100%; mix-blend-mode: multiply;
+  animation: dapple 7s ease-in-out infinite alternate; }
+html[data-theme="picnic"] #dapple { display: block; }
+/* Saloon only: sepia over everything (cards + Ready? too), like an old photo. One blended layer, like #dapple. */
+#sepia { position: absolute; inset: 0; pointer-events: none; z-index: 85; display: none;
+  background: #8a5a2b; mix-blend-mode: color; opacity: var(--sepiaOp, .55); } /* test ⚙ slider sets --sepiaOp */ /* was .7 */
+html[data-theme="backroom"] #sepia { display: block; background: #a0521c; opacity: var(--sepiaOp, .39); } /* candlelight: light amber (was beige #8a5a2b at .55) */
+#table.under #dapple { animation-play-state: paused; } /* menu open: hold still */
+@keyframes dapple { /* a slow breeze: drift + a tiny tilt, one finished picture (cheap) */
+  0% { transform: translate(0, 0) rotate(0); } 35% { transform: translate(1.5%, -.8%) rotate(.6deg); }
+  70% { transform: translate(-1%, .6%) rotate(-.4deg); } 100% { transform: translate(.8%, 1%) rotate(.3deg); } }
 /* ---- VEGAS LOUNGE: green felt in a padded oxblood rail with brass trim, carpet beyond, steady gold spotlight */
 html[data-theme="vegas"] {
   --room: #0e0b12; --tableBg: #141018; --swatch: #3f6b57;
@@ -156,31 +197,55 @@ html[data-theme="vegas"] {
   --handShadow: #1c3329; --glow: #f2cf6b; --glowRGB: 242,207,107;
 }
 
-/* ---- RED BACK ROOM (vintage): faded brick-red felt, dark wood edge, everything a little sepia and yellowed */
+/* ---- RED BACK ROOM / TAVERN: CANDLELIGHT (2026-12-07, from the user's photos): dark room, one small orange
+   candle pool a little off centre, edges falling to near-black, light amber tint, a soft flicker.
+   Old-photo version (beige sepia .55, centred beige lamp, brown edges) saved in scratchpad saloon_css_before_candle.txt.
+   Test ⚙ sliders set: --sepiaOp, --edgeK, --lampK, --warmK, --candleWarm, --candleX, --candleY, --darkK
+   (all default to the values below, so without the ⚙ panel the game looks exactly like this).
+   User's tuned settings baked in 2026-12-07: amber 39%, edges 64%, darkness 16%, glow 119%, warmth 100%,
+   candle centred (50% / 52%), orange wash 50%. Sliders at 100% now = these. */
 html[data-theme="backroom"] {
-  --room: #0c0805; --tableBg: #2a1a0e; --swatch: #8a3a2a;
+  --room: #070402; --tableBg: #1a0f07; --swatch: #8a3a2a;
+  --cx: var(--candleX, 50%); --cy: var(--candleY, 52%);
+  --cRGB: 255, calc(205 - 95 * var(--candleWarm, 1)), calc(130 - 100 * var(--candleWarm, 1)); /* candle colour: 0 = pale yellow, 1 = deep orange */
   --floor:
-    radial-gradient(ellipse 95% 52% at 50% 50%, rgba(255,205,130,.14) 0 calc(45% - var(--ts)), rgba(255,205,130,.08) calc(45% + var(--ts)) calc(70% - var(--ts)), rgba(255,205,130,.035) calc(70% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3)),
-    linear-gradient(rgba(170,130,70,.05), rgba(170,130,70,.05)),
-    radial-gradient(ellipse 160% 96% at 50% 50%, #6a1a22 0 58%, #3b2616 58% 66%, #2a1a0e 66%);
+    radial-gradient(ellipse 70% 40% at var(--cx) var(--cy), rgba(var(--cRGB), calc(.31 * var(--lampK, 1))), rgba(var(--cRGB), calc(.095 * var(--lampK, 1))) 50%, transparent 95%),
+    linear-gradient(rgba(150,70,20,calc(.025 * var(--warmK, 1))), rgba(150,70,20,calc(.025 * var(--warmK, 1)))),
+    /* the Tavern table (2026-12-07): red paint peeling off weathered planks, one picture (scratchpad saloonred.html),
+       stretched 100% 100% (not cover) so its planks always line up with the carving (ui.js ETCH_WOOD backroom).
+       Old felt table, kept for later: rail radial-gradient(ellipse 160% 96% ...) + url(sprites/saloon_felt.jpg) center / cover, #6a1a22 */
+    url(sprites/saloon_wood.jpg) center / 100% 100% no-repeat, #24170f;
   --shade:
-    radial-gradient(ellipse 95% 52% at 50% 50%, transparent 0 calc(100% - var(--ts) * 4 / 3), rgba(20,8,0,.3) calc(100% + var(--ts) * 4 / 3) calc(115% - var(--ts) * 4 / 3), rgba(20,8,0,.52) calc(115% + var(--ts) * 4 / 3)),
-    linear-gradient(rgba(110,75,35,.10), rgba(110,75,35,.10));
-  --light: radial-gradient(ellipse 95% 52% at 50% 50%, rgba(255,210,140,.12) 0 calc(45% - var(--ts)), rgba(255,210,140,.06) calc(45% + var(--ts)) calc(70% - var(--ts)), rgba(255,210,140,.025) calc(70% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3));
-  --flicker: none;
-  --grain: var(--feltGrain); --grainOp: .45;
-  --cardEdge: rgba(40,15,5,.36); --cardTint: rgba(220,170,100,.16); --cardDim: rgba(110,80,45,.22);
-  --rimTop: rgba(255,215,150,.5); --rimBot: rgba(20,8,0,.22);
-  --handShadow: #2a120c; --glow: #ffd27a; --glowRGB: 255,210,122;
+    /* darkness pooled round the candle: near-black at the edges (--edgeK) */
+    radial-gradient(ellipse 80% 58% at var(--cx) var(--cy), transparent 22%, rgba(12,5,1,calc(.384 * var(--edgeK, 1))) 62%, rgba(4,2,0,calc(.614 * var(--edgeK, 1))) 100%),
+    /* the whole room a bit darker (--darkK) */
+    linear-gradient(rgba(0,0,0,var(--darkK, .16)), rgba(0,0,0,var(--darkK, .16))),
+    /* faint orange wash (--warmK; was beige) */
+    linear-gradient(rgba(110,50,15,calc(.04 * var(--warmK, 1))), rgba(110,50,15,calc(.04 * var(--warmK, 1))));
+  /* candle glow over everything, cards too (--lampK); flickers softly */
+  --light: radial-gradient(ellipse 55% 32% at var(--cx) var(--cy), rgba(var(--cRGB), calc(.286 * var(--lampK, 1))), rgba(var(--cRGB), calc(.095 * var(--lampK, 1))) 55%, transparent 100%);
+  --flicker: candle 3.3s ease-in-out infinite;
+  --grain: none; --grainOp: 0;
+  --cardEdge: rgba(40,15,5,.4); --cardTint: rgba(255,150,70,calc(.06 * var(--warmK, 1))); --cardDim: rgba(70,35,12,.26);
+  --rimTop: rgba(255,190,120,.5); --rimBot: rgba(20,8,0,.25);
+  --handShadow: #1e0c06; --glow: #ffb35c; --glowRGB: 255,179,92;
 }
-
+/* candle: never still, never a blink */
+@keyframes fireGlow { /* uneven soft breathing; --fireD = how deep the dips go */
+  0%, 100% { opacity: 1; } 17% { opacity: calc(1 - var(--fireD, .12) * .8); } 29% { opacity: calc(1 - var(--fireD, .12) * .3); }
+  46% { opacity: calc(1 - var(--fireD, .12)); } 61% { opacity: calc(1 - var(--fireD, .12) * .4); } 79% { opacity: calc(1 - var(--fireD, .12) * .7); }
+}
+@keyframes candle {
+  0%, 100% { opacity: 1; } 9% { opacity: .88; } 13% { opacity: .97; } 31% { opacity: .9; } 37% { opacity: 1; }
+  52% { opacity: .86; } 58% { opacity: .95; } 71% { opacity: .9; } 83% { opacity: 1; } 91% { opacity: .92; }
+}
 /* Every card's shadow drops straight DOWN the screen, in every room (was: away from the lamp).
    A box-shadow turns with its card, so .card turns its offset back by the card's angle (--rot,
    inherited from its rail / set per card; the pile uses --pr). --shd = how far it drops.
    Cards lying flat on the table (pile) drop less than ones held or standing up. */
-:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"]) :is(.rail, #myHand, #reveal) { --shd: 4px; }
-:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"]) :is(#pile, #fx, .istack) { --shd: 1.5px; }
-:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"]) :is(#deck, .istack.toDeck, .card.ghost) { --shd: 4px; } /* ghost = a card leaving the deck */
+:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"], html[data-theme="picnic"]) :is(.rail, #myHand, #reveal) { --shd: 4px; }
+:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"], html[data-theme="picnic"]) :is(#pile, #fx, .istack) { --shd: 1.5px; }
+:is(html[data-theme="dive"], html[data-theme="vegas"], html[data-theme="backroom"], html[data-theme="xmas"], html[data-theme="picnic"]) :is(#deck, .istack.toDeck, .card.ghost) { --shd: 4px; } /* ghost = a card leaving the deck */
 
 /* ---- CHRISTMAS: pine felt, red rail, NO lamp overhead (moody): red/green/gold/blue string
         lights scattered all round the edges, marquee-style (bulbs built in ui.js). */
@@ -191,13 +256,24 @@ html[data-theme="xmas"] {
      (was: felt #1f4a33, rail #7a1622, surround #140c0a, wash rgba(0,8,4,.36), cool card tint) */
   --floor:
     radial-gradient(ellipse 110% 70% at 50% 50%, rgba(255,160,70,.11), rgba(255,160,70,.05) 70%, transparent 100%),
-    /* dark wood planks (was green felt + red rail: radial #2b4a2a 0 58%, #7c1c18 58% 66%, #170d08 66%) */
-    /* planks shifted so one sits exactly in the middle of the table (37.5–62.5cqw); ui.js ETCH_WOOD matches */
-    repeating-linear-gradient(90deg, transparent 0 10.5cqw, rgba(8,3,0,.6) 10.5cqw 11.5cqw, transparent 11.5cqw 26cqw),    repeating-linear-gradient(90deg, #3d2516 0 11.5cqw, #331e11 11.5cqw 37.5cqw, #43291a 37.5cqw 63.5cqw, #3d2516 63.5cqw 78cqw);
+    /* patchwork quilt (2026-12-07): picture made in code (scratchpad quilt.html), one patch dead centre.
+       Was dark wood planks (carvable):
+       repeating-linear-gradient(90deg, transparent 0 10.5cqw, rgba(8,3,0,.6) 10.5cqw 11.5cqw, transparent 11.5cqw 26cqw),
+       repeating-linear-gradient(90deg, #3d2516 0 11.5cqw, #331e11 11.5cqw 37.5cqw, #43291a 37.5cqw 63.5cqw, #3d2516 63.5cqw 78cqw);
+       + --grain: var(--woodGrain); --grainOp: .38;  and ui.js ETCH_WOOD xmas: 26 */
+    /* patch size A (user's pick): 1 card slot per patch = 27cqw, seams in the gaps between card slots.
+       Picture 720x1800 drawn at 100% width (patches stay square + lined up with the cards on every phone) */
+    url(sprites/xmas_quilt.jpg) center / 100% auto no-repeat, #140d08;
   --shade: linear-gradient(rgba(28,12,0,.34), rgba(28,12,0,.34)); /* no oval edge fall-off: the string lights own the edges */
-  --light: none;
-  --flicker: none;
-  --grain: var(--woodGrain); --grainOp: .38;
+  /* FIRELIGHT (2026-12-07, testing): warm glow from a fire just off the table, slowly breathing.
+     Its own layer (#roomLight), separate from the string lights. Tuned with the test ⚙ sliders:
+     --fireK strength, --fireR size, --fireX/--fireY where the fire is, --fireSpd breath time, --fireD flicker depth.
+     Was: --light: none; --flicker: none; */
+  /* user's values (2026-12-07): strength 70, size 90, centred 50/51, breath 8s, depth 12 -- a warm draw to the middle */
+  --light: radial-gradient(ellipse calc(var(--fireR, 90) * 1%) calc(var(--fireR, 90) * .6%) at var(--fireX, 50%) var(--fireY, 51%),
+    rgba(255,140,50,calc(.30 * var(--fireK, .7))), rgba(255,105,30,calc(.12 * var(--fireK, .7))) 45%, transparent 100%);
+  --flicker: fireGlow var(--fireSpd, 8s) ease-in-out infinite; /* cheap: one layer's opacity, run by the GPU */
+  --grain: none; --grainOp: 0; /* quilt picture has its own texture (wood was: var(--woodGrain) .38) */
   --cardEdge: rgba(30,14,4,.36); --cardTint: rgba(255,180,110,.10); --cardDim: rgba(40,24,10,.26);
   --rimTop: rgba(255,90,90,.5); --rimBot: rgba(90,230,120,.4);
   --handShadow: #1a1008; --glow: #ffd25a; --glowRGB: 255,210,90;
@@ -210,8 +286,7 @@ html[data-theme="xmas"] {
 .dlight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
 html:not(.dissolve) .dlight { display: none; }
 html.dissolve[data-theme="neon"] {
-  --floor:
-    repeating-linear-gradient(90deg, transparent 0 4.5cqw, rgba(10,0,14,.6) 4.5cqw 5.5cqw, transparent 5.5cqw 30cqw), /* centre plank 35.5–64.5cqw */    repeating-linear-gradient(90deg, #33223e 0 5.5cqw, #2b1c35 5.5cqw 35.5cqw, #30203e 35.5cqw 65.5cqw, #33223e 65.5cqw 90cqw);
+  --floor: url(sprites/club_checker.jpg) center / cover, #121016;
   --shade: linear-gradient(rgba(70,20,115,.14), rgba(70,20,115,.14));
   --light: none;
 }
@@ -219,7 +294,7 @@ html.dissolve[data-theme="dive"] { --shade: linear-gradient(rgba(40,15,0,.24), r
 html.dissolve[data-theme="vegas"] { --shade: linear-gradient(rgba(70,50,15,.07), rgba(70,50,15,.07)); --light: none; }
 html.dissolve[data-theme="backroom"] {
   --floor:
-    linear-gradient(rgba(170,130,70,.05), rgba(170,130,70,.05)),
+    linear-gradient(rgba(170,130,70,calc(.05 * var(--warmK, 1))), rgba(170,130,70,calc(.05 * var(--warmK, 1)))),
     radial-gradient(ellipse 160% 96% at 50% 50%, #6a1a22 0 58%, #3b2616 58% 66%, #2a1a0e 66%);
   --shade: linear-gradient(rgba(110,75,35,.10), rgba(110,75,35,.10));
   --light: none;
@@ -368,17 +443,72 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 .rcard { --acc: 242,207,107; }
 .rcard[data-room="neon"] { --acc: 255,110,196; }
 .rcard[data-room="dive"] { --acc: 255,160,64; }
+.rcard[data-room="picnic"] { --acc: 244,240,230; } /* soft white (user's pick; blue on the blanket didn't read) */
+.rcard[data-room="picnic"] .rname { font-size: 15cqw; } /* was 11 when the others were 7.4 */ /* Amatic is tall + narrow: bigger to match the other names' weight */
 .rcard[data-room="backroom"] { --acc: 255,210,122; }
 .rcard[data-room="xmas"] { --acc: 255,210,90; }
-.rcard::before { inset: 1.4cqw 1.4cqw -2cqw; border-radius: 2.4cqw 2.4cqw 0 0; border: 1.5px solid rgba(var(--acc),.85); border-bottom: 0; z-index: 3; }
+.rcard::before { inset: 1.4cqw 1.4cqw -2cqw; border-radius: 2.4cqw 2.4cqw 0 0; border: 1.5px solid rgba(242,207,107,.85); border-bottom: 0; z-index: 3; } /* trim always gold (user, 2026-12-07); the name keeps the room's --acc */
 .rcard::after { content: ""; position: absolute; inset: 2.8cqw 2.8cqw -2cqw; border-radius: 1.6cqw 1.6cqw 0 0; pointer-events: none;
-  border: 1px solid rgba(var(--acc),.5); border-bottom: 0; z-index: 3; }
-.rname { position: absolute; left: 0; right: 0; top: 14.4cqw; transform: translateY(-50%); z-index: 2; text-align: center;
-  font: 400 7.4cqw/1 var(--vegas); color: rgb(var(--acc, 255,213,74)); text-shadow: 0 .5cqw 0 rgba(0,0,0,.7), 0 0 3cqw rgba(0,0,0,.8); }
-.voters { position: absolute; right: 5cqw; top: 14.4cqw; transform: translateY(-50%); z-index: 4; display: flex; gap: .8cqw; }
+  border: 1px solid rgba(242,207,107,.5); border-bottom: 0; z-index: 3; }
+/* name centred in the gap between the aces and the deck (pictures retaken 2026-12-07 with the deck in its new, lower spot);
+   was top 14.4cqw / 7.4cqw when the deck sat higher */
+.rname { position: absolute; left: 0; right: 0; top: 19.5cqw; transform: translateY(-50%); z-index: 2; text-align: center;
+  font: 400 11cqw/1 var(--vegas); color: rgb(var(--acc, 255,213,74)); text-shadow: 0 .5cqw 0 rgba(0,0,0,.7), 0 0 3cqw rgba(0,0,0,.8); }
+.voters { position: absolute; right: 5cqw; top: 19.5cqw; transform: translateY(-50%); z-index: 4; display: flex; gap: .8cqw; }
+/* Coming Soon rooms (ui.js ROOMS_SOON): picture greyed + darkened, grey name, can't be picked (2026-12-07) */
+.rcard.soon { background-color: #3a3a3a; background-blend-mode: luminosity; cursor: default; }
+.rcard.soon::before, .rcard.soon::after { border-color: rgba(170,170,170,.5); }
+.rcard.soon .rname { color: #b4b4b4; font-size: 9cqw; }
+.rcard.soon:active { translate: none; }
 .rcard.voted::before { border-color: var(--gold); border-width: 2.5px; box-shadow: 0 0 2.5cqw rgba(255,213,74,.6), inset 0 0 2.5cqw rgba(255,213,74,.35); }
 
 /* in-game: menu button (top-left, back to the home page) and a connection note */
+/* ---- EMOTES (ui.js EMOTES): face button top right, picker column under it, bubbles pop up toward each seat */
+/* 2026-12-07: the emotes are coloured die-cut STICKERS (white border + shadow baked into the PNGs), so no bubbles */
+/* emote button = a "!" in the room's glow colour, mirroring the menu button (top left) at the bottom left */
+#emoteBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); bottom: calc(1.6cqw + env(safe-area-inset-bottom, 0px));
+  z-index: 65; /* under the room lights (70) like the menu button */ width: 8.5cqw; height: 8.5cqw; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  background: none; }
+/* "!" in the menu button's style: plain glow-coloured line + dot, a bit thicker than the menu's 2.5px lines */
+#emoteBtn::before, #emoteBtn::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); background: var(--glow); border-radius: 2px; }
+#emoteBtn::before { top: 22%; width: 4px; height: 3.4cqw; }
+#emoteBtn::after { bottom: 20%; width: 4px; height: 4px; border-radius: 50%; }
+html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); bottom: calc(.7cqw + env(safe-area-inset-bottom, 0px)); }
+.emoteOpt img, .emoteBubble .face { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+/* her doodle marks around a played sticker: when it smacks the table they splash out off it.
+   Tunables (test build: the ⚙ panel sets these on <html>):
+   --mkDist how far out they end (1 = where she drew them), --mkDur splash time, --mkDelay wait after the drop starts,
+   --mkFrom where they start (fraction of the way out), --mkScale0 start size, --mkSpin start turn, --mkOp0 start opacity,
+   --mkE1 burst speed, --mkE2 settle (low = long glide) */
+.emark { position: absolute; left: calc(50% + var(--ox) * var(--mkDist, 1.11)); top: calc(50% + var(--oy) * var(--mkDist, 1.11)); transform: translate(-50%, -50%);
+  animation: mkPush var(--mkDur, .45s) cubic-bezier(.05, var(--mkE1, .9), var(--mkE2, .25), 1) var(--mkDelay, .28s) backwards; }
+.emark img { display: block; width: 100%; height: 100%; }
+@keyframes mkPush { from { opacity: var(--mkOp0, 0);
+  transform: translate(-50%, -50%) translate(calc(var(--ox) * var(--mkDist, 1.11) * (var(--mkFrom, .35) - 1)), calc(var(--oy) * var(--mkDist, 1.11) * (var(--mkFrom, .35) - 1))) scale(var(--mkScale0, .6)) rotate(var(--mkSpin, -25deg)); } }
+#emotePick { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(.6cqw + env(safe-area-inset-bottom, 0px));
+  z-index: 68; display: flex; flex-direction: row; align-items: center; gap: .8cqw; } /* centred at the bottom of the screen */
+#emotePick[hidden] { display: none; }
+.emoteOpt { --i: 0; width: 13cqw; height: 13cqw; padding: 0; border: none; background: none; cursor: pointer;
+  animation: emoteIn .22s cubic-bezier(.2,.9,.3,1.2) backwards; }
+/* they slide out from the middle and spread apart */
+.emoteOpt:nth-child(1) { --i: 2; } .emoteOpt:nth-child(2) { --i: 1; animation-delay: .02s; } .emoteOpt:nth-child(3) { animation-delay: .04s; }
+.emoteOpt:nth-child(4) { --i: -1; animation-delay: .02s; } .emoteOpt:nth-child(5) { --i: -2; }
+.emoteOpt:active { transform: scale(.94); }
+@keyframes emoteIn { from { opacity: 0; transform: translateX(calc(var(--i) * 13.8cqw)) scale(.6); } }
+/* closing = the same slide, played backwards (ui.js adds .closing, then hides the tray when it ends) */
+#emotePick.closing .emoteOpt { animation: emoteOut .22s cubic-bezier(.7,-.2,.8,.1) forwards; }
+@keyframes emoteOut { to { opacity: 0; transform: translateX(calc(var(--i) * 13.8cqw)) scale(.6); } }
+/* a sticker drops onto the table from above (toward the camera): fades in big, shrinks fast to its real size, one small bounce (up, then down), holds, fades */
+.emoteBubble { position: absolute; z-index: 69; /* under the room light layers (70+), so the room light falls on them */ width: 18cqw; height: 18cqw; pointer-events: none;
+  transform: translate(-50%, -50%); animation: emotePlop 2.6s linear forwards; }
+@keyframes emotePlop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); animation-timing-function: cubic-bezier(.55,0,1,.45); }
+  4% { opacity: 1; }
+  11% { transform: translate(-50%, -50%) scale(1); animation-timing-function: ease-out; }
+  17% { transform: translate(-50%, -50%) scale(1.14); animation-timing-function: ease-in; }
+  23%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
 #menuBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); top: calc(1.6cqw + env(safe-area-inset-top, 0px)); /* mirrors the top player's badge */
   z-index: 65; width: 8.5cqw; height: 8.5cqw; padding: 0; border-radius: 50%; cursor: pointer; /* = the name badges' size */
   /* z 65: under the room light layers (70), like the name badges, so the room's light falls on it too */
@@ -394,7 +524,7 @@ html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0
 #leaveAsk[hidden] { display: none; }
 #leaveAsk p { margin: 0 0 4cqw; font: 400 6cqw/1.2 var(--vegas); }
 #leaveAsk small { font: 3.6cqw/1.3 system-ui, sans-serif; opacity: .8; }
-#leaveAsk .textBtn { font-size: 5cqw; margin: 0 1.5cqw; background: transparent; color: var(--glow); border-color: var(--glow); }
+#leaveAsk .textBtn { font-size: 5cqw; margin: 2.5cqw 2cqw; /* room all round: Club's wide font stacks them (2026-12-07) */ background: transparent; color: var(--glow); border-color: var(--glow); }
 #leaveGo.textBtn { background: var(--glow); color: #000; }
 #netToast { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 160;
   padding: 5px 14px; border-radius: 999px; background: rgba(0,0,0,.75); color: var(--glow); border: 1.5px solid var(--glow);
@@ -424,6 +554,12 @@ html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0
 .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 calc(var(--cw, 20cqw) * .022) 0 var(--rimTop), inset 0 calc(var(--cw, 20cqw) * -.018) 0 var(--rimBot); }
 .card.back { background: var(--lamp), url(sprites/card_back.png) center / 100% 100% no-repeat #8c1d2c; }.card img { position: absolute; pointer-events: none; }
+/* Special deck UT (link ?deck=ut, see ui.js "Special decks"): plain white fronts, no trim; orange longhorn
+   replaces the big suit; back = burnt orange + white line + white longhorn (user's own logo file) */
+html[data-deck="ut"] .card { background: var(--lamp), #fff; }
+html[data-deck="ut"] .card.back { background: var(--lamp), url(sprites/deck_ut_back.png) center / 100% 100% no-repeat #BF5700; }
+html[data-deck="ut"] .card .m { height: auto; width: 66%; }
+html[data-deck] .shadowHand .card.back { background: var(--handShadow); } /* keep the hand's shadow cards plain (the deck rules above would win otherwise) */
 /* Positions copied from the Godot card scene, as % of the 472x722 card. */
 .card .r  { left: 2.5%; top: 1.8%; height: 12.7%; }
 .card .r2 { right: 2.5%; bottom: 1.8%; height: 12.7%; transform: rotate(180deg); }
@@ -507,13 +643,16 @@ html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0
   display: grid; place-items: center; font: 400 4cqw/1 var(--vegas); letter-spacing: .02em;
   background: none; color: var(--tokInk); border: 2px solid var(--tokInk); /* lines only, like the ring tokens */
   rotate: calc(var(--rot) * -1); z-index: 4; pointer-events: none; }
+.rail .badge span { display: block; } /* ui.js inkNudge moves it to the true middle (some room fonts sit low) */
 .rail .badge.far { left:auto; right:var(--badgeX, -13cqw); }
 /* top player: centred, halfway between their cards and the (sideways) deck. In the rail's own frame
    (turned 180°): minus = toward the middle of the table. 13cqw = half the sideways deck's height (11.5)
    + the stack's thickness (~1.5), so it's centred card edge to the deck's TOP card edge. */
 .rail .badge.mid { left: calc(50% - 4.25cqw); top: calc((var(--show) + 13cqw - var(--deckY, 23.5cqh)) / 2 - 4.25cqw); }
-.rail .badge { transition: color .35s ease, border-color .35s ease; } /* the turn highlight fades over */
-html[data-theme] .rail.turn .badge { --tokInk: var(--glow); } /* lights up in the room colour, like the ring tokens */
+.rail .badge { transition: background-color .35s ease; } /* the turn fill fades in */
+/* lit (their turn, or ready before the game): filled with the accent, letters cut out (ui.js knockUrl mask) -- 2026-12-07 */
+html[data-theme] :is(.rail.turn, .rail.ready) .badge { background: var(--glow); -webkit-mask: var(--knock) center / 100% 100% no-repeat; mask: var(--knock) center / 100% 100% no-repeat; }
+html[data-theme] :is(.rail.turn, .rail.ready) .badge span { visibility: hidden; }
 /* Ring tokens (trial): every player's badge, me too, placed round the pile toward their seat.
    Shown only with html.ringBadges (then the edge badges hide). --ringRX = how far out from the pile's centre (a true circle: every token the same distance). */
 .ringTok { display: none; position: absolute; width: 8.5cqw; height: 8.5cqw; margin: -4.25cqw 0 0 -4.25cqw; border-radius: 50%;
@@ -528,7 +667,9 @@ html[data-theme="vegas"] :is(.ringTok, .rail .badge) { --tokInk: rgba(236,210,15
 html[data-theme="backroom"] :is(.ringTok, .rail .badge) { --tokInk: rgba(255,255,255,.3); } /* chalky on the felt */
 html[data-theme="dive"] :is(.ringTok, .rail .badge), html[data-theme="xmas"] :is(.ringTok, .rail .badge) { --tokInk: rgba(25,12,4,.5); } /* carved into the wood */
 html[data-theme="neon"] :is(.ringTok, .rail .badge) { --tokInk: rgba(255,255,255,.22); }
+html[data-theme="picnic"] :is(.ringTok, .rail .badge) { --tokInk: rgba(var(--glowRGB), .45); } /* the room's soft-white accent, dimmed (was navy ink; user, 2026-12-07) */
 html[data-theme] .ringTok.turn { --tokInk: var(--glow); } /* outranks the room colours above */
+html[data-theme] .rail .badge { --tokInk: var(--glow); } /* badges always fully on in the accent (user, 2026-12-07); the room dims above are for the ring tokens only now */
 html.ringBadges .ringTok { display: grid; }
 html.ringBadges .rail .badge { display: none; }
 .rail.turn .slot .card { box-shadow: 0 0 0 2.5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
@@ -666,6 +807,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   /* big round button in the middle of the table (over the empty pile spot) */
   top: 50cqh; width: 34cqw; height: 34cqw; padding: 0; border-radius: 50%; font-size: 8cqw; }
 #btnReady:disabled { opacity: .35; cursor: default; }
+/* Picnic's Amatic is tall + narrow: bigger text so it reads like the other rooms' fonts */
+html[data-theme="picnic"] #btnReady { font-size: 12cqw; }
+html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
 #btnReady:active { translate: 0 2px; }
 
 /* ------------------------------------------------------------- Win screen */
@@ -695,6 +839,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
 
 @media (prefers-reduced-motion: reduce) { .card, .rail { transition: none; } .card.slippable { animation: none; } .istack { transition: none; } }
 
+/* Room loading screen (2026-12-07): only shows if a room's pictures/font take more than a moment */
+#roomLoad { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(8,6,10,.88); animation: roomLoadIn .25s ease-out; }
+#roomLoad[hidden] { display: none; }
+#roomLoad span { font-family: var(--vegas); color: var(--gold, #e8c878); font-size: min(9vw, 52px); letter-spacing: .08em; }
+#roomLoad span::after { content: ''; display: inline-block; width: 1.5em; text-align: left; animation: roomDots 1.2s steps(4) infinite; }
+@keyframes roomDots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+@keyframes roomLoadIn { from { opacity: 0; } }
+
 </style>
 
   <main id="table">
@@ -714,9 +866,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       <div id="myHand"></div>
     </div>
     <div id="reveal"></div>
+    <div id="dapple"></div><!-- picnic only: leaf shade over every card, sways slowly -->
+
     <div id="roomShade"></div><!-- teal from below + dark corners, over the cards too -->
     <div id="roomLight"></div><!-- the room's main light, over the cards too; flickers with the fixture -->
     <div id="clubLight"></div><!-- club lights over the cards too -->
+    <div id="sepia"></div><!-- saloon only: old-photo sepia over everything -->
     <button id="menuBtn" title="Menu" aria-label="Back to the menu"></button>
     <div id="netToast" hidden></div>
     <div id="leaveAsk" hidden>
@@ -749,8 +904,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
         <p class="pick" id="pickText">Pick a room</p>
         <div id="rooms"></div>
       </div>
-      <button id="homeBack" class="back">‹ Back</button>
-    </div>
+      <button id="homeBack" class="back">‹ Back</button>    </div>
     <button id="btnReady" class="textBtn" title="Start" hidden>Ready?</button>
     <div id="winScreen" hidden>
       <div class="box">
@@ -1480,9 +1634,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   let ME = 0; // my seat: 0 when playing alone; online, whichever seat the host gave me
   const PLAYERS = [
     { name: 'You' },
-    { name: 'P2', isBot: true },
-    { name: 'P3', isBot: true },
-    { name: 'P4', isBot: true },
+    { name: '2', isBot: true },
+    { name: '3', isBot: true },
+    { name: '4', isBot: true },
   ];
   // Where each player sits, going clockwise from you (bottom).
   const SEATS = {
@@ -1551,6 +1705,20 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   const SHOVE = { dist: 12, side: 1, turn: 10, ms: 260, stagger: 10 }; // cqw, cqw, deg, ms, ms
   const WIN_TEXT_MS = 1300; // the winner's name drops and settles before the tantrum (matches CSS winDrop 1.2s)
 
+  // ---------------------------------------------------------------- Special decks
+  // No picker (2026-12-07): a link with ?deck=ut gives that phone the UT deck for good;
+  // ?deck=classic goes back. Only the chosen deck's pictures load. CSS: html[data-deck="..."].
+  // back = card back picture, mid = picture that replaces the big suit in the middle of every front.
+  const DECKS = { ut: { back: 'deck_ut_back', mid: 'deck_ut_logo' } };
+  let deckName = '';
+  try {
+    const q = (new URLSearchParams(location.search).get('deck') || '').toLowerCase();
+    if (q) localStorage.setItem('champaign.deck', q);
+    deckName = localStorage.getItem('champaign.deck') || '';
+  } catch (e) { /* ignore */ }
+  const DECK = DECKS[deckName] || null;
+  if (DECK) document.documentElement.dataset.deck = deckName;
+
   // ---------------------------------------------------------------- Cards
   function cardEl(card, cls) {
     const el = document.createElement('div');
@@ -1560,7 +1728,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     const color = card.suit === 'D' || card.suit === 'H' ? 'red' : 'black';
     const rank = 'sprites/rank_' + card.rank + '_' + color + '.png';
     const small = 'sprites/suit_' + card.suit + '_small.png';
-    const big = 'sprites/suit_' + card.suit + '_large.png';
+    const big = DECK ? 'sprites/' + DECK.mid + '.png' : 'sprites/suit_' + card.suit + '_large.png';
     el.innerHTML =
       '<img class="r" src="' + rank + '" alt="" decoding="sync"><img class="s" src="' + small + '" alt="" decoding="sync">' +
       '<img class="m" src="' + big + '" alt="" decoding="sync">' + // sync: a new card never shows blank for a frame
@@ -2120,6 +2288,50 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     }
     $('lines').innerHTML = h;
   }
+  // Some room fonts draw letters/numbers off-centre (Tavern's "3" drops below the line, Holiday's numbers
+  // sit low): measure the real ink and nudge it back to the middle of the badge (em, 2026-12-07)
+  const inkCache = new Map();
+  let inkCtx = null;
+  function inkNudge(text) {
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--vegas').trim();
+    if (!font) return 0;
+    const key = font + '|' + text;
+    if (inkCache.has(key)) return inkCache.get(key);
+    let n = 0;
+    try {
+      inkCtx = inkCtx || document.createElement('canvas').getContext('2d');
+      inkCtx.font = '100px ' + font;
+      const g = inkCtx.measureText(text);
+      if (g.fontBoundingBoxAscent !== undefined) {
+        const ink = (g.actualBoundingBoxAscent - g.actualBoundingBoxDescent) / 2, line = (g.fontBoundingBoxAscent - g.fontBoundingBoxDescent) / 2;
+        n = Math.round(ink - line) / 100; // + = ink sits high -> move down
+      }
+    } catch (e) { /* ignore */ }
+    if (!document.fonts || document.fonts.check('10px ' + font)) inkCache.set(key, n); // only keep once the font has loaded
+    return n;
+  }
+  // Lit badge mask (2026-12-07): solid everywhere except the letters, so a lit badge is a filled circle
+  // with its name cut out (the table shows through). Centred on the real ink, like inkNudge.
+  const knockCache = new Map();
+  function knockUrl(text, ratio) {
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--vegas').trim();
+    if (!font) return '';
+    const key = font + '|' + text + '|' + ratio.toFixed(3);
+    if (knockCache.has(key)) return knockCache.get(key);
+    let url = '';
+    try {
+      const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
+      x.globalCompositeOperation = 'destination-out';
+      x.font = (ratio * S) + 'px ' + font; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+      const g = x.measureText(text);
+      x.fillText(text, S / 2, S / 2 + (g.actualBoundingBoxAscent - g.actualBoundingBoxDescent) / 2);
+      url = cv.toDataURL('image/png');
+    } catch (e) { /* ignore: lit badge just fills without the cut-out */ }
+    if (!document.fonts || document.fonts.check('10px ' + font)) knockCache.set(key, url);
+    return url;
+  }
   // Badge letters: the first 2 letters of the name ("Jay" -> "Ja"); bots "Bot 2" -> "B2"
   function initials(name) {
     const n = String(name || '?').trim();
@@ -2132,7 +2344,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // highlight doesn't run ahead of the cards (user, 2026-12-06). Then it fades over (CSS).
   var shownTurn = null, wantTurn = null, shownTimer = 0;
   function turnShown(v, fresh) {
-    const want = v.phase === 'play' ? v.turn : null;
+    // no turn light until the game really starts: not during setup, nor the "lowest card" reveal (2026-12-07)
+    const revealing = revealBusy || fresh.some((e) => e.t === 'reveal');
+    const want = v.phase === 'play' && !revealing ? v.turn : null;
     if (want !== wantTurn) {
       wantTurn = want; clearTimeout(shownTimer);
       const wait = fresh.some((e) => e.t === 'pickup') ? SCOOP_SHOVE + SCOOP_DRAG
@@ -2168,6 +2382,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       rail.style.setProperty('--offx', (pos.x - 50) * 0.6 + 'cqw');
       rail.style.setProperty('--offy', (pos.y - 50) * 0.6 + 'cqh');
       if (shown === i && !mine) rail.classList.add('turn');
+      if (v.phase === 'setup' && p.ready && !mine) rail.classList.add('ready'); // before the game: lit = that player is ready (2026-12-07)
       // (your table row used to slide up when playing from it; the user wants it to stay put, 2026-12-06)
 
       const slots = Math.max(p.hidden.length, p.faceUp.length, Engine.TABLE_CARDS);
@@ -2195,8 +2410,13 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (!mine) { // their name badge: first 2 letters, in the room's colours; lit up on their turn
         const badge = document.createElement('div');
         badge.className = 'badge' + (pos === SEAT_POS.top ? ' mid' : Math.sin(pos.rot * Math.PI / 180) < -0.1 ? ' far' : ''); // 'far' = other end, so it sits at the top of the screen; 'mid' = top player: centred between their cards and the deck
-        badge.textContent = initials(p.name);
+        badge.innerHTML = '<span style="translate:0 ' + inkNudge(initials(p.name)) + 'em"></span>';
+        badge.firstChild.textContent = initials(p.name);
         rail.appendChild(badge);
+        // lit (their turn / ready): filled in the accent with the letters cut out -- a mask with the text punched through
+        const ratio = (parseFloat(getComputedStyle(badge).fontSize) || 1) / (badge.offsetWidth || 1);
+        const k = knockUrl(initials(p.name), ratio);
+        if (k) badge.style.setProperty('--knock', 'url(' + k + ')');
       }
       { // ring token (trial, html.ringBadges): everyone incl. me, round the pile toward their seat; lit on their turn
         const tb = $('table'), W = tb.clientWidth || 1, H = tb.clientHeight || 1;
@@ -2206,7 +2426,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
         tok.dataset.p = i;
         tok.style.setProperty('--ux', (dx / len).toFixed(4));
         tok.style.setProperty('--uy', (dy / len).toFixed(4));
-        tok.textContent = mine ? (net ? initials(p.name) : 'P' + (i + 1)) : initials(p.name); // single player: P1 (me), P2, P3...
+        tok.textContent = mine ? (net ? initials(p.name) : 'P' + (i + 1)) : initials(p.name); // single player: P1 (me); bots are named 2, 3, 4 (2026-12-07)
         $('ringLayer').appendChild(tok);
       }
       if (!mine) { // faint shadow of their hand
@@ -2445,16 +2665,23 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     }, HOLD_GROUP_MS);
   }
 
-  function handIndexAt(x) {
+  function handIndexAt(x, cur) {
     const hand = $('myHand');
     const L = hand._layout;
     if (!L || !L.n) return 0;
     const rel = x - hand.getBoundingClientRect().left;
     let best = 0;
     // nearest card as it shows NOW (the held one opened up), so a finger resting on the held card
-    // stays on it when lifting, instead of snapping to a neighbour's old spot
-    const xs = hand._pos && hand._pos.length === L.n ? hand._pos : L.xs;
+    // stays on it when lifting, instead of snapping to a neighbour's old spot.
+    // Dense hands (~11+ cards, 2026-12-07): near the screen edge the held card gets pushed inward to
+    // show in full, sliding out from under the finger, so cards there jumped past. Dense = pick by the
+    // even resting fan instead: every card is the same short slide apart, edge or not.
+    const dense = L.step < L.cw * 0.3;
+    const xs = !dense && hand._pos && hand._pos.length === L.n ? hand._pos : L.xs;
     xs.forEach((cx, k) => { if (Math.abs(cx - rel) < Math.abs(xs[best] - rel)) best = k; });
+    // a little stickiness so finger jitter between close cards doesn't flip back and forth
+    // (and restart the hold-for-duplicates timer)
+    if (cur >= 0 && cur < L.n && best !== cur && Math.abs(xs[best] - rel) > Math.abs(xs[cur] - rel) - Math.min(8, L.step * 0.3)) return cur;
     return best;
   }
 
@@ -2520,7 +2747,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     // Already clearly pulling this card out? Hold on to it; small sideways
     // wobble shouldn't switch cards. Otherwise keep sifting.
     if (g.moved && !(pull > 10 && straight)) {
-      const i = handIndexAt(e.clientX);
+      const i = handIndexAt(e.clientX, g.focus);
       if (i !== g.focus) {
         lifted().forEach((c) => { c.style.translate = ''; });
         g.focus = i; setFocus(i); armGroup(g);
@@ -2818,8 +3045,20 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     $('deck').style.visibility = 'hidden';
     const n = S.players.length;
 
+    // 2026-12-07 (user's pick, now the default): no deal -> the room opens with the cards already down, the deck
+    // in its spot, and the shadow hands sliding in. The old deal is kept: test build ⚙ 'Old deal' ('champaign.fullDeal' = '1').
+    let skip = true; try { skip = localStorage.getItem('champaign.fullDeal') !== '1'; } catch (e) { /* ignore */ }
+    let C = null;
+    if (skip) {
+      document.querySelectorAll('.rail .slot .card.back').forEach((el) => { el.style.visibility = 'visible'; });
+      $('deck').style.visibility = '';
+      document.querySelectorAll('.rail .shadowHand').forEach((sh) => { sh.style.visibility = 'hidden'; });
+      await sleep(850); // the menu fades off first (#home: .45s after a .35s wait), so you see them slide in
+      S.players.forEach((pl, p) => shadowIn(p));
+      await sleep(450);
+    } else {
     // 1. The deck is just there in the middle of the table; a short beat, then the deal.
-    const C = makeStack(0, INTRO_LAYERS);
+    C = makeStack(0, INTRO_LAYERS);
     C.style.rotate = 'var(--deckRot, 90deg)'; // deals lying long ways, already turned like the deck (user, 2026-12-06)
     C.style.setProperty('--rot', 'var(--deckRot, 90deg)'); // its shadow matches that turn
     await sleep(450);
@@ -2856,6 +3095,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       setTimeout(() => shadowIn(p), at(Engine.START_HAND - 1, p, 1) + T.MOVE_MS);
     });
     await sleep(end + T.MOVE_MS + 100);
+    } // end of the normal deal
 
     // My 6 come back on from the bottom one at a time, quickly, each into its
     // spot in the fan (same as picking up the pile).
@@ -2870,10 +3110,12 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     await sleep(mine.length * 70 + 260);
 
     // 3. The leftover deck slides up to its spot, turning sideways.
-    C.classList.add('toDeck');
-    C.style.translate = 'calc(var(--deckX, 50cqw) - 50cqw) calc(var(--deckY, 23.5cqh) - 50cqh)'; // from the middle to the deck spot
-    C.style.rotate = 'var(--deckRot, 90deg)';
-    await sleep(680);
+    if (C) {
+      C.classList.add('toDeck');
+      C.style.translate = 'calc(var(--deckX, 50cqw) - 50cqw) calc(var(--deckY, 23.5cqh) - 50cqh)'; // from the middle to the deck spot
+      C.style.rotate = 'var(--deckRot, 90deg)';
+      await sleep(680);
+    }
 
     // The real deck takes over; bots pull their face-up picks out of their hands
     // (the shadow loses a card at a time), then lay them out.
@@ -2919,7 +3161,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // ---------------------------------------------------------- Table style (theme)
   // Four rooms, all drawn in style.css; this just picks one. The top-left
   // swatch steps to the next room. Saved in this browser.
-  const THEMES = ['neon', 'dive', 'vegas', 'backroom', 'xmas'];
+  const THEMES = ['neon', 'dive', 'vegas', 'backroom', 'xmas', 'picnic'];
+  // Rooms shown as 'Coming Soon' on the menu: greyed out, can't be picked (Holiday, 2026-12-07). Empty the set to open it again.
+  const ROOMS_SOON = new Set(['xmas']);
   // String lights: bulbs sit just off the top and bottom edges, so only their
   // little light pools show. Each bulb is drawn twice: on the table (#feltLight)
   // and, fainter, over the cards (#roomLight), so cards under a bulb pick up its colour.
@@ -3215,6 +3459,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // the user's picks from the mockup (2026-12-05): edge blur 2 (club only: the other rooms keep --ts), strength 120%.
   // Timing (2026-12-07): a new colour every 2s = stay 1s + fade 1s (was 2s + 2s). Accents still step 16 times per fade.
   const CLUB_STAY = 1000, CLUB_FADE = 1000, CLUB_SOFT = '2%', CLUB_STRENGTH = 1.2;
+  const CLUB_SMOOTH = true; // soft lights instead of 3 hard brightness bands (false = the banded look)
   var clubNow = 0, clubTimer = 0, clubDipTimer = 0;
   // The lights are DRAWN on 2 canvases: #clubFloor (on the table, under the cards) and #clubLight
   // (over the cards). Was 12 stacked CSS layers cross-fading, which ran some phones (Galaxy S26 Ultra)
@@ -3284,7 +3529,11 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     ctx.translate(sh.cx * W, sh.cy * H); ctx.scale(1, ry / rx); // a circle squashed into the ellipse
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
     const c = (a) => 'rgba(' + rgb.join(',') + ',' + (a * CLUB_STRENGTH * alpha).toFixed(4) + ')';
-    if (sh.side) {
+    if (CLUB_SMOOTH) { // one soft fall-off through the middle of each old band (user's pick, 2026-12-07)
+      g.addColorStop(0, c(steps[0])); g.addColorStop(.2, c(steps[0]));
+      if (sh.side) { g.addColorStop(.55, c(steps[1])); g.addColorStop(.8, c(0)); }
+      else { g.addColorStop(.52, c(steps[1])); g.addColorStop(.82, c(steps[2])); g.addColorStop(1, c(0)); }
+    } else if (sh.side) {
       g.addColorStop(0, c(steps[0])); g.addColorStop(.40 - s, c(steps[0]));
       g.addColorStop(.40 + s, c(steps[1])); g.addColorStop(.70 - s, c(steps[1]));
       g.addColorStop(.70 + s, c(0));
@@ -3388,7 +3637,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   }
   if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (!$('btnReady').hidden) fitReady(); });
   function setTheme(name) {
-    if (!THEMES.includes(name)) name = THEMES[0];
+    if (!THEMES.includes(name) || ROOMS_SOON.has(name)) name = THEMES[0];
     const moved = document.documentElement.dataset.theme !== name;
     document.documentElement.dataset.theme = name;
     if (moved) etchClear(); // carvings stay in the room they were made in
@@ -3397,6 +3646,25 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (moved || !clubTimer) clubLights(name);
     try { localStorage.setItem('champaign.theme', name); } catch (e) { /* ignore */ }
   }
+  // Room loading (2026-12-07): each room's big pictures + its font are loaded before the room opens.
+  // If that takes more than a moment, a "Loading" screen shows meanwhile (gives up waiting after 8s).
+  const ROOM_PICS = { neon: ['club_checker.jpg'], picnic: ['picnic_blanket.jpg', 'picnic_shade.jpg'], backroom: ['saloon_wood.jpg'], xmas: ['xmas_quilt.jpg'] };
+  const roomKept = [];
+  function roomReady(id) {
+    const pics = (ROOM_PICS[id] || []).map((f) => new Promise((done) => {
+      const img = new Image();
+      img.onload = () => { (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(done); };
+      img.onerror = done;
+      img.src = 'sprites/' + f;
+      roomKept.push(img);
+    }));
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--vegas').trim(); // the room's sign font (setTheme first)
+    if (font && document.fonts) pics.push(document.fonts.load('40px ' + font).catch(() => {}));
+    let done = false;
+    const t = setTimeout(() => { if (!done) $('roomLoad').hidden = false; }, 150); // only shows for slow loads
+    return Promise.race([Promise.all(pics), sleep(8000)]).then(() => { done = true; clearTimeout(t); $('roomLoad').hidden = true; });
+  }
+  { const d = document.createElement('div'); d.id = 'roomLoad'; d.hidden = true; d.innerHTML = '<span>Loading</span>'; document.body.appendChild(d); }
   try { setTheme(localStorage.getItem('champaign.theme')); } catch (e) { setTheme(THEMES[0]); }
   try { localStorage.removeItem('champaign.felt'); } catch (e) { /* ignore */ } // old colour-dot choice
   try { localStorage.removeItem('champaign.twinkle'); } catch (e) { /* ignore */ } // old twinkle setting
@@ -3416,8 +3684,9 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // One canvas, drawn only while carving: costs nothing while you're not carving.
   // Wiped each new game and when the room changes. Wood rooms only (felt doesn't carve).
   const ETCH = true;
-  const ETCH_WOOD = { neon: 30, dive: 24, xmas: 26 }; // plank width in cqw (the last 1cqw of each is the gap)
-  const ETCH_GAP = { neon: 'rgba(10,0,14,.6)', dive: 'rgba(30,12,2,.55)', xmas: 'rgba(8,3,0,.6)' }; // = each room's gap colour in style.css
+  // (neon/Club left out: doodles there instead. backroom = the Tavern's painted wood planks)
+  const ETCH_WOOD = { backroom: 30, dive: 24 /* xmas: 26 -- off since the Holiday table became a quilt */ }; // plank width in cqw (the last 1cqw of each is the gap)
+  const ETCH_GAP = { backroom: 'rgba(6,3,2,.58)', /* Tavern grooves a little lighter (was .7) */ dive: 'rgba(30,12,2,.55)', xmas: 'rgba(8,3,0,.6)' }; // = each room's gap colour in style.css
   var etchStrokes = [], etchNow = null; // var: setTheme (earlier in the file) may clear these at startup
   function etchFit() { // canvas matches the table; redraw everything if the size changed
     const cv = $('etch'), t = $('table');
@@ -3499,8 +3768,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (etchPlays.length) requestAnimationFrame(etchTick);
   }
   $('table').addEventListener('pointerdown', (e) => {
-    if (!ETCH || e.button || revealBusy || !ETCH_WOOD[document.documentElement.dataset.theme]) return;
-    if ($('table').classList.contains('dealIntro')) return;
+    // carving works from the start, during the deal and reveals too (like the Club doodles; was blocked until dealt, 2026-12-07)
+    if (!ETCH || e.button || !ETCH_WOOD[document.documentElement.dataset.theme]) return;
     // cards, buttons and the pile (when it can be picked up) keep their own taps; the pile's big empty box is carvable
     if (e.target.closest('.card, button, input, label, #deck:has(.card), #pile.pickable, .istack, #home, #winScreen')) return;
     etchFit();
@@ -3511,6 +3780,134 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   });
   window.addEventListener('resize', etchFit);
   etchFit();
+
+  // ---------------------------------------------------------------- Club doodles (TEST, 2026-12-07)
+  // The Club table is plain black; drag on empty table to draw with a paint pen. Everything drawn
+  // lives on one fixed-size picture (the "mat") that is saved ON THIS PHONE after each line and
+  // loaded again next time, so doodles pile up. A new pen colour (never the last one) every time
+  // the Club opens. Works from the start, during the deal too.
+  // Look: a slightly rough paint pen (wobbles, gets thinner when fast, a few dry specks) laid on
+  // faded (DOODLE_FADE) so it sits into the table. The line being drawn shows on #doodleLive
+  // (same fade), then is pressed into the mat when the finger lifts.
+  // Later (planned): the mat is saved to the database instead, shared by everyone.
+  // The normal Club (black table + doodles). Canvases are only made the first time the Club opens.
+  // CLUB_DOODLE = false removes it completely. All the pen settings below are the user's liked ones.
+  const CLUB_DOODLE = true;
+  // 2026-12-07 later: doodles are the NORMAL Club again (no Club alt); the dark wood moved to the Saloon's alt.
+  const doodleOn = () => CLUB_DOODLE && document.documentElement.dataset.theme === 'neon';
+  // MAT_KEY v2 = started fresh with the muted pens (2026-12-07); the old neon doodles are dropped below
+  const MAT_W = 540, MAT_H = 1170, MAT_KEY = 'champaign.clubMat2', PEN_KEY = 'champaign.lastPen';
+  try { localStorage.removeItem('champaign.clubMat'); } catch (e) { /* ignore */ }
+  const DOODLE_FADE = 0.72; // how strong a finished line is (1 = full paint)
+  // muted paint-pen colours (was bright neon; user wants it to look like real paint pens on a table)
+  const PENS = ['#b8483e', '#c46a32', '#b5634b', '#9c4a2e', '#c9a23a', '#b8893a', '#8a8a45', '#7f9a6a',
+                '#4f7a55', '#8fbfa6', '#4f8a8b', '#7fa8c9', '#5a7aa8', '#6f7f8c', '#8c7bb0', '#8a5a7a',
+                '#c07a8e', '#e6dcc4', '#ece6da', '#9a9a9a'];
+  // pen size: a random tip size each time too (1 = normal), from thin liner to fat marker
+  const PEN_SIZES = [0.4, 0.6, 0.85, 1.15, 1.5, 2, 2.6];
+  let penColor = PENS[0], penSize = 1;
+  function newPen() { // a different colour from last time
+    let last = ''; try { last = localStorage.getItem(PEN_KEY) || ''; } catch (e) { /* ignore */ }
+    const pick = PENS.filter((c) => c !== last);
+    penColor = pick[Math.floor(Math.random() * pick.length)];
+    penSize = PEN_SIZES[Math.floor(Math.random() * PEN_SIZES.length)];
+    try { localStorage.setItem(PEN_KEY, penColor); } catch (e) { /* ignore */ }
+  }
+  let mat = null, live = null, stroke = null, matSaveT = 0;
+  if (CLUB_DOODLE) document.documentElement.classList.add('clubDoodle');
+  function doodleInit() { // once, the first time the Alt Club is in use
+    if (mat || !doodleOn()) return;
+    mat = document.createElement('canvas');
+    mat.id = 'doodle'; mat.width = MAT_W; mat.height = MAT_H;
+    live = document.createElement('canvas');
+    live.id = 'doodleLive'; live.width = MAT_W; live.height = MAT_H;
+    $('etch').after(mat, live); // same spot as the carvings: on the table, under every card
+    try {
+      const saved = localStorage.getItem(MAT_KEY);
+      if (saved) { const im = new Image(); im.onload = () => mat.getContext('2d').drawImage(im, 0, 0); im.src = saved; }
+    } catch (e) { /* ignore */ }
+    // new colour each time the Club opens (the room is set on <html data-theme>)
+    let wasClub = false;
+    const onRoom = () => { const club = doodleOn(); if (club && !wasClub) newPen(); wasClub = club; };
+    new MutationObserver(onRoom).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    onRoom();
+    // Old doodles fade a little every time a Club game is dealt (DOODLE_AGE of what's there is wiped
+    // away), so new ones stand out and old ones slowly sink into the table. 0 = never fade.
+    const DOODLE_AGE = 0.15;
+    let dealing = false;
+    new MutationObserver(() => {
+      const now = $('table').classList.contains('dealIntro');
+      if (now && !dealing && DOODLE_AGE > 0 && doodleOn()) {
+        const ctx = mat.getContext('2d');
+        ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,' + DOODLE_AGE + ')';
+        ctx.fillRect(0, 0, MAT_W, MAT_H); ctx.globalCompositeOperation = 'source-over';
+        try { localStorage.setItem(MAT_KEY, mat.toDataURL('image/png')); } catch (e) { /* ignore */ }
+      }
+      dealing = now;
+    }).observe($('table'), { attributes: true, attributeFilter: ['class'] });
+  }
+  if (CLUB_DOODLE) { // make the canvases when the Alt Club first opens
+    const mo = new MutationObserver(() => { doodleInit(); if (mat) mo.disconnect(); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+  }
+  function matPoint(e) {
+    const r = $('table').getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * MAT_W, y: (e.clientY - r.top) / r.height * MAT_H, t: performance.now() };
+  }
+  // Pen tip = a rounded rectangle held at a fixed slant (like a chisel paint pen), stamped every pixel
+  // along the line: thick going one way, thinner the other. (Was a round tip.)
+  const NIB_ANGLE = -0.5, NIB_THIN = 0.42; // slant (radians) and thickness as a share of the width
+  function penSeg(a, b, w) { // one rough bit of line on the live canvas
+    const ctx = live.getContext('2d'), j = () => (Math.random() * 2 - 1) * 0.7; // tiny wobble
+    ctx.fillStyle = penColor;
+    const ax = a.x + j(), ay = a.y + j(), bx = b.x + j(), by = b.y + j();
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay))), h = w * NIB_THIN, rr = Math.min(h / 2, 1.6);
+    ctx.save();
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      ctx.setTransform(1, 0, 0, 1, ax + (bx - ax) * k, ay + (by - ay) * k); ctx.rotate(NIB_ANGLE);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, rr); else ctx.rect(-w / 2, -h / 2, w, h);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (Math.random() < 0.25) { // a dry speck just off the edge
+      const k = Math.random(), ang = Math.random() * Math.PI * 2, d = w * (0.6 + Math.random() * 0.6);
+      ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * k + Math.cos(ang) * d, a.y + (b.y - a.y) * k + Math.sin(ang) * d, 0.5 + Math.random() * 0.8, 0, 7); ctx.fill();
+    }
+  }
+  function matMove(e) {
+    if (!stroke) return;
+    const pt = matPoint(e), last = stroke.last, dist = Math.hypot(pt.x - last.x, pt.y - last.y);
+    if (dist < 1.5) return;
+    const speed = dist / Math.max(8, pt.t - last.t);              // px per ms
+    const target = 8.5 * penSize * Math.max(0.55, Math.min(1.15, 1.2 - speed * 0.35)); // fast = thinner
+    stroke.w += (target - stroke.w) * 0.35;                       // eased, so the width swells and thins smoothly
+    penSeg(last, pt, stroke.w); stroke.last = pt;
+  }
+  function matUp() {
+    window.removeEventListener('pointermove', matMove);
+    window.removeEventListener('pointerup', matUp);
+    window.removeEventListener('pointercancel', matUp);
+    if (!stroke) return;
+    lastGestureEnd = Date.now(); // not a "tap empty table"
+    stroke = null;
+    const ctx = mat.getContext('2d'); // press the finished line into the mat, faded
+    ctx.globalAlpha = DOODLE_FADE; ctx.drawImage(live, 0, 0); ctx.globalAlpha = 1;
+    live.getContext('2d').clearRect(0, 0, MAT_W, MAT_H);
+    clearTimeout(matSaveT); // save a moment after the last line (not on every line while scribbling)
+    matSaveT = setTimeout(() => { try { localStorage.setItem(MAT_KEY, mat.toDataURL('image/png')); } catch (e) { /* phone storage full: skip */ } }, 800);
+  }
+  $('table').addEventListener('pointerdown', (e) => {
+    if (e.button || !doodleOn() || !mat) return;
+    if (e.target.closest('.card, button, input, label, #deck:has(.card), #pile.pickable, .istack, #home, #winScreen')) return; // same as carving
+    const pt = matPoint(e);
+    stroke = { last: pt, w: 8 * penSize };
+    penSeg(pt, { x: pt.x + 0.1, y: pt.y }, 8 * penSize); // a dab for a tap
+    window.addEventListener('pointermove', matMove);
+    window.addEventListener('pointerup', matUp);
+    window.addEventListener('pointercancel', matUp);
+  });
 
   // ---------------------------------------------------------------- Online play
   // (network details: js/net.js). Every phone builds the same deck from the host's seed and
@@ -3657,6 +4054,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     }
   }
   function castVote(room) {
+    if (ROOMS_SOON.has(room)) return;
     pendingVote = room;
     if (!net) { drawVotes(); document.querySelectorAll('#rooms .rcard').forEach((c) => c.classList.toggle('voted', c.dataset.room === room)); return; }
     net.votes = net.votes || {};
@@ -3785,9 +4183,103 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     listenLobby(code);
     showLobby();
   }
+  // ---- EMOTES (2026-12-07): 5 faces drawn by the user's wife (sprites/emote_*.png, cut from a photo).
+  // A face button (top right) opens a column of the 5; tap one -> it pops up in a little bubble between
+  // the table centre and your seat for ~2.4s. Online: posted to games/CODE/rN/emote and shown on every
+  // phone at that player's seat. Spam-friendly but light on the network (2026-12-07): a "bucket" of
+  // EMOTE_BURST quick taps that refills one every EMOTE_REFILL ms (~1.4 sends/s max, each ~60 bytes).
+  const EMOTES = ['happy', 'sad', 'angry', 'innocent', 'evil'];
+  const EMOTE_BURST = 4, EMOTE_REFILL = 700;
+  let emoteTokens = EMOTE_BURST, emoteLast = 0;
+  // marks around each sticker: [file, x, y, w, h, movement] in sticker pixels (sticker = 300px wide = 18cqw on the table)
+  const EMK = 18 / 300;
+  const EMARKS = {
+    happy: [['happy_yis', 74.9, -104.7, 132, 160, 'mkHop']],
+    sad: [['sad_boooo', 107.2, -70.1, 190, 90, 'mkDroop'], ['sad_ow', -138.8, 51.9, 94, 82, 'mkJolt']],
+    angry: [['angry_fuuu', 77.2, -95.2, 192, 94, 'mkShake'], ['angry_bangL', -137, 52.5, 82, 146, 'mkBang'], ['angry_bangR', 147.8, 7.7, 84, 176, 'mkBang']],
+    innocent: [['innocent_sparkT', 135.6, -87.7, 84, 112, 'mkTwinkle'], ['innocent_sparkL', -162.3, 34.9, 80, 156, 'mkTwinkle mkLate']],
+    evil: [['evil_penta', 111.8, -120.1, 104, 114, 'mkSpin'], ['evil_666', -138.3, 76.3, 108, 108, 'mkRise']],
+  };
+  function showEmote(p, name) {
+    if (!EMOTES.includes(name)) return;
+    const rail = document.querySelector('#table .rail[data-p="' + p + '"]');
+    const ax = rail ? parseFloat(rail.style.getPropertyValue('--ax')) : 50, ay = rail ? parseFloat(rail.style.getPropertyValue('--ay')) : 90;
+    document.querySelectorAll('#table .emoteBubble[data-p="' + p + '"]').forEach((b) => b.remove()); // a new one replaces theirs
+    const b = document.createElement('div');
+    b.className = 'emoteBubble'; b.dataset.p = p;
+    // every sticker lands the same distance from the middle circle (#btnReady, 34cqw wide, at 50cqw/50cqh), on the line toward its player
+    const tb = $('table'), W = tb.clientWidth || 1, H = tb.clientHeight || 1;
+    let dx = (ax - 50) * W / 100, dy = (ay - 50) * H / 100; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const R = 28; // cqw from the centre: circle radius 17 + half a sticker 9 + a small gap
+    b.style.left = (50 + dx * R) + 'cqw';
+    b.style.top = 'calc(50cqh + ' + (dy * R) + 'cqw)';
+    b.innerHTML = '<img class="face" src="sprites/emote_' + name + '.png" alt="' + name + '">' +
+      (EMARKS[name] || []).map(([m, x, y, w, h]) => // her little doodle marks, placed where she drew them; they puff out from under the sticker as it lands (CSS mkPush)
+        '<span class="emark" style="width:' + (w * EMK) + 'cqw;height:' + (h * EMK) + 'cqw;' +
+        '--ox:' + (x * EMK) + 'cqw;--oy:' + (y * EMK) + 'cqw"><img src="sprites/emark_' + m + '.png" alt=""></span>').join('');
+    $('table').appendChild(b);
+    setTimeout(() => b.remove(), 2600);
+  }
+  function sendEmote(name) {
+    const now = Date.now();
+    emoteTokens = Math.min(EMOTE_BURST, emoteTokens + (now - emoteLast) / EMOTE_REFILL);
+    emoteLast = now;
+    if (emoteTokens < 1) return;
+    emoteTokens -= 1;
+    showEmote(ME, name);
+    if (net && net.base) Net.post(net.base + '/emote', { by: Net.myId, e: name }).catch(() => {});
+  }
+  { // the button + the picker column
+    const btn = document.createElement('button');
+    btn.id = 'emoteBtn'; btn.title = 'Emotes'; btn.setAttribute('aria-label', 'Emotes');
+    // "!" drawn in CSS, in the room's glow colour like the menu button (2026-12-07)
+    const pick = document.createElement('div');
+    pick.id = 'emotePick'; pick.hidden = true;
+    EMOTES.forEach((name) => {
+      const b = document.createElement('button');
+      b.className = 'emoteOpt'; b.title = name;
+      b.innerHTML = '<img src="sprites/emote_' + name + '.png" alt="' + name + '">';
+      b.onclick = (e) => { e.stopPropagation(); sendEmote(name); }; // tray stays open for spamming (2026-12-07)
+      pick.appendChild(b);
+    });
+    let shutT = 0;
+    function closePick() { // slide back in (CSS .closing), then hide
+      if (pick.hidden || pick.classList.contains('closing')) return;
+      pick.classList.add('closing');
+      shutT = setTimeout(() => { pick.hidden = true; pick.classList.remove('closing'); }, 300);
+    }
+    function openPick() { clearTimeout(shutT); pick.classList.remove('closing'); pick.hidden = false; }
+    btn.onclick = (e) => { e.stopPropagation(); if (pick.hidden || pick.classList.contains('closing')) openPick(); else closePick(); };
+    [btn, pick].forEach((el) => el.addEventListener('pointerdown', (e) => e.stopPropagation()));
+    document.addEventListener('pointerdown', (e) => { if (!pick.hidden && !e.target.closest('#emotePick, #emoteBtn')) closePick(); });
+    $('table').appendChild(btn); $('table').appendChild(pick);
+  }
+  function emoteListen() { // everyone's emotes this round; ones already there when we join are skipped
+    let first = true;
+    const seen = new Set();
+    return Net.listen(net.base + '/emote', (p, data) => {
+      if (p === '/') {
+        if (data) Object.keys(data).forEach((k) => { if (first) seen.add(k); else if (!seen.has(k)) { seen.add(k); fromNet(data[k]); } });
+        first = false;
+      } else if (!p.slice(1).includes('/') && data && !seen.has(p.slice(1))) { seen.add(p.slice(1)); fromNet(data); }
+    });
+    function fromNet(d) {
+      if (!d || d.by === Net.myId || !net || !net.meta) return; // mine already showed
+      const i = net.meta.players.findIndex((pl) => pl.id === d.by);
+      if (i >= 0) showEmote(i, d.e);
+    }
+  }
   // A new round: same seed + same players list on every phone -> the same deal everywhere
   function startRound(meta) {
     if (revealBusy) { setTimeout(() => startRound(meta), 300); return; } // let the current deal/reveal finish
+    // the voted room loads first (Loading screen if slow); a newer round arriving meanwhile wins
+    const id = meta.room && THEMES.includes(meta.room) ? meta.room : document.documentElement.dataset.theme;
+    setTheme(id);
+    roundWant = meta;
+    roomReady(id).then(() => { if (roundWant === meta) startRoundNow(meta); });
+  }
+  let roundWant = null;
+  function startRoundNow(meta) {
     net.stops.forEach((f) => f());
     net.stops = [];
     net.meta = meta;
@@ -3807,6 +4299,7 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
       if (p === '/') { if (data) Object.entries(data).forEach(([k, c]) => add(k, c)); }
       else if (!p.slice(1).includes('/') && data) add(p.slice(1), data);
     }));
+    net.stops.push(emoteListen());
   }
   try { $('netName').value = localStorage.getItem('champaign.netName') || ''; } catch (e) { /* ignore */ }
   $('netName').onchange = () => { myName(); if (net) putJoin().catch(() => {}); };
@@ -3830,7 +4323,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // room to vote (your initials show beside it on every phone); the host's Start picks the
   // room with the most votes (a tie = random among them). Only transform/opacity animate (cheap).
   // Order + names as the user listed them; the ids are the room themes in style.css.
-  const ROOMS = [['vegas', 'Casino'], ['backroom', 'Saloon'], ['neon', 'Club'], ['dive', 'Bar'], ['xmas', 'Holiday']];
+  // Picnic stands in for the Bar for now (2026-12-07). To bring the Bar back: ['dive', 'Bar'] in its place.
+  const ROOMS = [['vegas', 'Casino'], ['backroom', 'Tavern'], /* official name since 2026-12-07 (was Saloon); id stays 'backroom' */ ['neon', 'Club'], ['picnic', 'Picnic'], ['xmas', 'Holiday']];
   var homeOpen = true, pendingVote = null, homeTimer = 0;
   // Bots always play on Hard (the picker was removed, 2026-12-06; easy/normal still exist in engine.js)
   var botLevel = 'hard';
@@ -3840,10 +4334,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     const b = document.createElement('button');
     b.className = 'hcard rcard'; b.dataset.room = id; b.style.setProperty('--i', i + 1);
     b.style.setProperty('--pic', 'url(sprites/room_' + id + '.jpg)'); // picture of that table's top end (3 aces + deck)
-    b.innerHTML = '<span class="rname">' + label + '</span><span class="voters"></span>';
-    b.onclick = () => pickRoom(id);
+    const soon = ROOMS_SOON.has(id);
+    if (soon) { b.classList.add('soon'); b.setAttribute('aria-disabled', 'true'); }
+    b.innerHTML = '<span class="rname">' + (soon ? 'Coming Soon' : label) + '</span><span class="voters"></span>';
+    b.onclick = () => { if (!soon) pickRoom(id); };
     $('rooms').appendChild(b);
   });
+  // (The testing "Alt" room chip was removed 2026-12-07 -- tried twice, user keeps the tile Club. Its saved setting is cleared.)
+  try { localStorage.removeItem('champaign.alt'); } catch (e) { /* ignore */ }
   function homePage(mode) { // 'start' (nothing showing) | 'main' | 'solo' | 'host' | 'join' | 'switch' (online, after a game)
     $('home').dataset.mode = mode;
     // data-page = the last room page shown (solo / host / join / switch). It only changes when a room page
@@ -3904,9 +4402,14 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
     if (THEMES.includes(room)) Net.count('rooms/' + room);
     Net.count('days/' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()));
   }
+  let roomPicking = false;
   function pickRoom(id) {
     const mode = $('home').dataset.mode;
-    if (mode === 'solo') { setTheme(id); closeHome(); spritesReady.then(startSolo); }
+    if (mode === 'solo') {
+      if (roomPicking) return; // already loading one
+      roomPicking = true; setTheme(id);
+      Promise.all([roomReady(id), spritesReady]).then(() => { roomPicking = false; closeHome(); startSolo(); });
+    }
     else if (mode === 'host' || mode === 'join' || mode === 'switch') castVote(id);
   }
   // Fan out, like thumbing through a hand of cards but up and down: press and drag on the room
@@ -4029,7 +4532,8 @@ html[data-theme="neon"] #reveal .card.toss { --shd: 3px; }
   // showed blank cards. Waits at most 6s, then deals anyway.
   const SPRITE_NAMES = ['card_back', 'card_blank']
     .concat(['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'].flatMap((r) => ['rank_' + r + '_black', 'rank_' + r + '_red']), ['rank_JK_black'])
-    .concat(['C', 'D', 'H', 'S', 'JK'].flatMap((s) => ['suit_' + s + '_small', 'suit_' + s + '_large']));
+    .concat(['C', 'D', 'H', 'S', 'JK'].flatMap((s) => DECK ? ['suit_' + s + '_small'] : ['suit_' + s + '_small', 'suit_' + s + '_large']))
+    .concat(DECK ? [DECK.back, DECK.mid] : []); // a special deck: its back + middle picture instead of the big suits
   const spritesKept = []; // held on to so the browser keeps them ready
   const preloadSprites = () => Promise.all(SPRITE_NAMES.map((n) => new Promise((done) => {
     const img = new Image();
