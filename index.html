@@ -4026,6 +4026,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     buildBulbs(name);
     if (moved || !clubTimer) clubLights(name);
     try { localStorage.setItem('champaign.theme', name); } catch (e) { /* ignore */ }
+    try { barColor(); } catch (e) { /* ignore */ }
   }
   // Room loading (2026-12-07): each room's big pictures + its font are loaded before the room opens.
   // If that takes more than a moment, a "Loading" screen shows meanwhile (gives up waiting after 8s).
@@ -5015,6 +5016,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     document.querySelectorAll('#rooms .rcard').forEach((c) => c.classList.remove('voted'));
     drawVotes();
     showLobby();
+    barColor();
   }
   function openHome() {
     clearTimeout(homeTimer); clearTimeout(botTimer);
@@ -5031,6 +5033,18 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // "Switch room" on the win screen: the room cards over the table (solo: tap = play there;
   // online: everyone taps one, then the host deals in the winner). ‹ Back = back to the win screen.
   var switching = false;
+  // Phone top-bar colour (2026-12-08): iPhone takes it from the page background, Android from <meta theme-color>.
+  // Menus open = the menu's red (Andy: its own colour); in a room = that room's colour.
+  // Each room's colour = what's along the top of the screen there (sampled from phone-size screenshots, 2026-12-08)
+  const BAR = { vegas: '#501b1d', neon: '#1c1a33', picnic: '#4e617e', backroom: '#201006' }; // casino rail, club dark tile, gingham blue, dark wood
+  function barColor() {
+    const html = document.documentElement, meta = document.querySelector('meta[name="theme-color"]'), t = html.dataset.theme;
+    const c = homeOpen ? getComputedStyle($('home')).backgroundColor
+      : DECK && t === 'vegas' ? '#763400' // Andy's orange rail
+      : BAR[t] || getComputedStyle(html).getPropertyValue('--room').trim();
+    html.style.background = document.body.style.background = c; // (iPhone reads this one)
+    if (meta && c) meta.content = c;
+  }
   function openSwitch() {
     clearTimeout(homeTimer);
     homeOpen = true; switching = true;
@@ -5048,6 +5062,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   function closeHome() {
     if (!homeOpen) return;
     homeOpen = false; switching = false;
+    barColor();
     clearTimeout(coverTimer); $('table').classList.remove('under');
     clubLights(document.documentElement.dataset.theme); // club: start cycling the moment the room shows
     $('home').dataset.mode = 'start'; // the cards drop away...
