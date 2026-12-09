@@ -3,7 +3,7 @@
   "short_name": "Champagne",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "portrait",
   "background_color": "#50725b",
   "theme_color": "#5e1b22",

@@ -420,16 +420,22 @@ html.railTex:not([data-deck="ut"])[data-theme="vegas"] {
 /* squared off in its corner (2026-12-08): the same gap to the felt's inner gold line above, the one on the left
    and the line under "Pick a room". Inner line inner edge = 4.6cqw + 5px from the screen edge; the solo header line
    sits at 4cqh + 12.8cqw (#pgRooms top 4cqh + 2.2cqw, then 8cqw text + 2.6cqw padding) -> gap = (4cqh - .3cqw - 5px) / 2 */
-#homeBack { --gap: calc((4cqh - .3cqw - 5px) / 2);
-  position: absolute; left: calc(4.6cqw + 5px + var(--gap)); top: calc(4.6cqw + 5px + var(--gap)); z-index: 3; background: none; cursor: pointer;
-  width: 8.5cqw; height: 8.5cqw; padding: 0; border: 2px solid var(--gold); border-radius: 50%; box-sizing: border-box;
+/* 2026-12-08: shrunk 8.5 -> 6.5cqw, kept centred where it was (+1cqw); the full-screen square (#homeFull) mirrors it on the right */
+#homeBack, #homeFull { --gap: calc((4cqh - .3cqw - 5px) / 2);
+  position: absolute; left: calc(4.6cqw + 5px + var(--gap) + 1cqw); top: calc(4.6cqw + 5px + var(--gap) + 1cqw); z-index: 3; background: none; cursor: pointer;
+  width: 6.5cqw; height: 6.5cqw; padding: 0; border: 2px solid var(--gold); border-radius: 50%; box-sizing: border-box;
   font-size: 0; color: var(--gold); pointer-events: none;
   filter: drop-shadow(0 .4cqw 0 rgba(40,10,10,.5)); /* same drop shadow as "Pick a room" */
   --i: .5; transform: translateY(115cqh); /* waits below the screen and glides in with "Pick a room" (same timing as .pick) */
   transition: transform .4s cubic-bezier(.55,0,.85,.35) calc(var(--i) * .03s); }
-#homeBack::before { content: ""; position: absolute; left: 53%; top: 50%; width: 2.2cqw; height: 2.2cqw;
-  border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translate(-50%, -50%) rotate(45deg); }
-#home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #homeBack {
+#homeBack::before { content: ""; position: absolute; left: 53%; top: 50%; width: 1.7cqw; height: 1.7cqw;
+  border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translate(-50%, -50%) rotate(45deg); }
+#homeFull { left: auto; right: calc(4.6cqw + 5px + var(--gap) + 1cqw); } /* a circle like Back, with a small square inside = full screen */
+#homeFull[hidden] { display: none; }
+#homeFull::before { content: ""; position: absolute; left: 50%; top: 50%; width: 2.4cqw; height: 2.4cqw; transform: translate(-50%, -50%);
+  box-sizing: border-box; border: 2px solid currentColor; border-radius: 1px; }
+#homeFull.on::before { background: currentColor; } /* filled = on */
+#home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) :is(#homeBack, #homeFull) {
   pointer-events: auto; transform: none; transition: transform .65s cubic-bezier(.2,.7,.25,1) calc(.3s + var(--i) * .07s); }
 /* the online card: name, code / join, who's in, start */
 .hcard.info { cursor: default; padding: 3cqw 5cqw 3.2cqw; font: 3.9cqw/1.3 system-ui, sans-serif; text-align: left; }
@@ -558,6 +564,15 @@ html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 
     linear-gradient(var(--glow), var(--glow)) 50% 70% / 5cqw 2.5px no-repeat; }
 /* Casino only: its curved gold rail line sits further out, so the button tucks a touch further into the corner to sit centred inside it */
 html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); }
+/* Full screen on/off (2026-12-08): top right, mirroring the menu button. Square outline in the room's glow;
+   on = a filled square inside it. Hidden where the browser can't do full screen (iPhone, installed app). */
+#fullBtn { position: absolute; right: max(1.1cqw, env(safe-area-inset-right, 0px)); top: calc((var(--railShow, 12.5cqw) - 8.5cqw) / 2);
+  z-index: 65; width: 8.5cqw; height: 8.5cqw; padding: 0; border: none; background: none; cursor: pointer; }
+#fullBtn[hidden] { display: none; }
+#fullBtn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 4.6cqw; height: 4.6cqw; transform: translate(-50%, -50%);
+  box-sizing: border-box; border: 2.5px solid var(--glow); border-radius: 2px; }
+#fullBtn.on::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2cqw; height: 2cqw; transform: translate(-50%, -50%); background: var(--glow); border-radius: 1px; }
+html[data-theme="vegas"] #fullBtn { right: max(.2cqw, env(safe-area-inset-right, 0px)); }
 /* "Leave this game?" (online only), in the room's colours like the Ready button */
 :is(#leaveAsk, #joinAsk, #kickAsk) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
   padding: 5cqw; border-radius: 4cqw; text-align: center; background: rgba(0,0,0,.82); border: 2px solid var(--glow); color: var(--glow); }
@@ -583,8 +598,7 @@ html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0
   font: 4cqw/1.35 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.08); border: 1px solid var(--glow); border-radius: 2cqw; }
 #joinAsk, #kickAsk { z-index: 210; }
 .vbadge.kickable { cursor: pointer; }
-#netList li.kickable { cursor: pointer; } /* host: tap a player to kick them; a faint ✕ says so */
-#netList li.kickable::after { content: "✕"; margin-left: 2.5cqw; opacity: .4; font-size: .85em; } /* over the menus too (#home is 200): the host may be back on the room page */
+#netList li.kickable .vbadge { cursor: pointer; } /* host: tap a player's icon to kick them (no ✕, 2026-12-08) */ /* over the menus too (#home is 200): the host may be back on the room page */
 /* Online: a player gone quiet (page closed / phone locked 20s+) = their badge softly pulses; at 60s a bot takes their seat (ui.js away players) */
 :is(.rail.away .badge, .ringTok.away) { animation: awayPulse 1.6s ease-in-out infinite; }
 @keyframes awayPulse { 50% { opacity: .25; } }
@@ -948,7 +962,7 @@ html[data-deck="ut"] #homeTitle::before, html[data-deck="ut"] #homeTitle::after 
 html[data-deck="ut"] .hcard::before { border-color: #BF5700; }
 html[data-deck="ut"] :is(#pgMain .hcard, .nameRow span, #netStatus b) { color: #BF5700; }
 html[data-deck="ut"] .pick { text-shadow: 0 .4cqw 0 rgba(60,25,0,.5); }
-html[data-deck="ut"] #homeBack { filter: drop-shadow(0 .4cqw 0 rgba(60,25,0,.5)); }
+html[data-deck="ut"] :is(#homeBack, #homeFull) { filter: drop-shadow(0 .4cqw 0 rgba(60,25,0,.5)); }
 html[data-deck="ut"] #home[data-page="solo"] #pickText { border-bottom-color: #f4f1ea; }
 html[data-deck="ut"] #home input { background: rgba(191,87,0,.1); border-bottom-color: #BF5700; }
 html[data-deck="ut"] .goldBtn { background: #BF5700; color: #fff; }
@@ -969,7 +983,7 @@ html[data-deck="ut"] .rcard.voted::before { border-color: #fff; box-shadow: 0 0 
 html[data-deck="ut"] #edition { background: #a64b00;
   box-shadow: inset 0 0 0 .7cqw #a64b00, inset 0 0 0 calc(.7cqw + 1.5px) rgba(255,255,255,.85), 0 .8cqw 0 rgba(40,15,0,.45); }
 /* Page load: menu contents stay hidden until their fonts + pictures are in (ui.js menuWait, max 3s), so nothing pops in late */
-html.menuWait #home :is(#homeTitle, #pgMain, #pgRooms, #homeBack) { visibility: hidden; }
+html.menuWait #home :is(#homeTitle, #pgMain, #pgRooms, #homeBack, #homeFull) { visibility: hidden; }
 html.menuWait #edition { animation: none; }
 /* same drop as the emote stickers (emotePlop's first 0.6s): fades in big, shrinks fast, one small bounce, stays */
 @keyframes editionPlop {
@@ -1036,7 +1050,7 @@ html.slideMenus .slide::after { content: ""; position: absolute; inset: 3.4cqw; 
 html.slideMenus #pgRooms { z-index: auto; }
 html.slideMenus #pgRooms .hcard { z-index: 1; }
 html.slideMenus #pickText { text-shadow: none; }
-html.slideMenus #homeBack { z-index: 0; filter: none; }
+html.slideMenus :is(#homeBack, #homeFull) { z-index: 0; filter: none; }
 /* title screen decor, printed into the felt (2026-12-08 mock): a double line with a small diamond halfway between the
    edition box and the first button; at the bottom, halfway between the last button and the felt's edge: the 4 suits
    (normal) or the Andy logo (felt picture), with a short double line out to each side */
@@ -1069,7 +1083,7 @@ html.slideMenus #home:is([data-mode="main"], [data-mode="start"]) #slideB { tran
 /* closing into a game (#home.gone, mode 'start'): stay on the room page while the menu fades, don't swing back to the title */
 html.slideMenus #home.gone[data-mode] #slideA { transform: translateX(-108%) rotate(-14deg); }
 html.slideMenus #home.gone[data-mode] #slideB { transform: none; }
-html.slideMenus #home :is(#pgMain > .hcard, #homeBack, #pickText, #netInfo) { transform: none !important; transition: none !important; } /* header + host/join card are locked to the felt card; only the room cards glide up */
+html.slideMenus #home :is(#pgMain > .hcard, #homeBack, #homeFull, #pickText, #netInfo) { transform: none !important; transition: none !important; } /* header + host/join card are locked to the felt card; only the room cards glide up */
 html.slideMenus #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms :is(.hcard, .pick) { transition-delay: calc(.45s + var(--i, 0) * .07s); } /* room cards glide up once the felt card has swung in */
 html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !important; }
 
@@ -1099,6 +1113,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     <div id="clubLight"></div><!-- club lights over the cards too -->
     <div id="sepia"></div><!-- saloon only: old-photo sepia over everything -->
     <button id="menuBtn" title="Menu" aria-label="Back to the menu"></button>
+    <button id="fullBtn" title="Full screen" aria-label="Full screen on or off" hidden></button>
     <div id="netToast" hidden></div>
     <div id="leaveAsk" hidden><!-- the in-game ☰ menu (2026-12-08: was just "Leave this game?") -->
       <p>Menu</p>
@@ -1149,7 +1164,8 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
         <p class="pick" id="pickText">Pick a room</p>
         <div id="rooms"></div>
       </div>
-      <button id="homeBack" class="back" aria-label="Back">‹ Back</button>    </div>
+      <button id="homeBack" class="back" aria-label="Back">‹ Back</button>
+      <button id="homeFull" aria-label="Full screen on or off" hidden></button>    </div>
     <button id="btnReady" class="textBtn" title="Start" hidden>Ready?</button>
     <div id="winScreen" hidden>
       <div class="box">
@@ -4517,12 +4533,12 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       const li = document.createElement('li');
       const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(j.name);
       li.append(b, document.createTextNode(j.name + (j.id === Net.myId ? ' (you)' : '')));
-      if (hosting && j.id !== Net.myId) { li.classList.add('kickable'); li.onclick = () => askKick(j); }
+      if (hosting && j.id !== Net.myId) { li.classList.add('kickable'); b.onclick = () => askKick(j); } // tap their icon
       list.appendChild(li);
     }
     if (!net) setNetStatus(mode === 'join' ? 'Type the code from the host' : '');
     else if (hosting) setNetStatus(net.round ? 'Playing. Code' : 'Friends join with code', net.code);
-    else setNetStatus(net.round ? 'Playing in game' : 'Joined! Waiting for the host…', net.code);
+    else setNetStatus(net.round && !net.idle ? 'Playing in game' : 'Joined! Waiting for the host…', net.code);
   }
   // Room votes: games/CODE/vote/<id> = {room, name}. Everyone's initials show beside the room they picked.
   function listenVotes(code) {
@@ -4597,7 +4613,23 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     b.classList.toggle('asked', want.length > 0);
     b.disabled = false;
   }
+  // Guests follow the host's page (2026-12-08): the host left the game for the lobby → guests leave the table
+  // for the room page too (still connected), and the host's next Start deals them in from there.
+  function guestToLobby() {
+    net.stops.forEach((f) => f()); net.stops = [];
+    clearInterval(hereTimer); clearTimeout(botTimer);
+    $('leaveAsk').hidden = true;
+    homeOpen = true;
+    const h = $('home');
+    h.hidden = false;
+    homePage('start');
+    h.classList.remove('gone');
+    h.getBoundingClientRect(); // lay out the hidden spots first, so the cards slide in from there
+    homePage('join');
+    coverSoon();
+  }
   function netLeave() {
+    if (net && net.mode === 'host' && net.round) Net.put('games/' + net.code + '/meta/idle', true).catch(() => {}); // guests follow me out of the game
     if (net) {
       net.stops.concat(net.lobbyStops).forEach((f) => f());
       clearInterval(net.beat);
@@ -4704,7 +4736,8 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     try {
       await Net.ready();
       const m = await Net.get('games/' + s.code + '/meta');
-      const live = m && !m.idle && m.host !== Net.myId && m.players && m.players.some((p) => p.id === Net.myId) && !(m.at && Date.now() - m.at > ROUND_MAX);
+      // live = the host's lobby (idle) or a game I'm seated in (opening the app then follows the host there)
+      const live = m && m.host !== Net.myId && (m.idle || (m.players && m.players.some((p) => p.id === Net.myId) && !(m.at && Date.now() - m.at > ROUND_MAX)));
       setRejoin(live ? s.code : null);
     } catch (e) { setRejoin(null); } // no signal: plain Join
   }
@@ -4785,7 +4818,9 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     guestSave(code); // for the Rejoin card
     if (pendingVote) castVote(pendingVote); // a room tapped before joining
     const onMeta = (m) => {
-      if (!net || net.mode !== 'guest' || !m || m.idle) return; // idle = host back in the lobby: wait for Start
+      if (!net || net.mode !== 'guest' || !m) return;
+      net.idle = !!m.idle;
+      if (m.idle) { if (!homeOpen) guestToLobby(); else showLobby(); return; } // host back in the lobby: follow them there, wait for Start
       const inIt = m.players && m.players.some((p) => p.id === Net.myId);
       if (m.round > net.round && inIt) startRound(m);
       // a game already going without me (I'm new, or a bot took my seat last game): ask the host to let me in
@@ -5114,7 +5149,11 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       if (go === 'join' && rejoinCode) { $('netCode').value = rejoinCode; joinGame(); } // "Rejoin ABCD": straight back in
     };
   });
-  $('homeBack').onclick = () => { if (switching) { closeHome(); return; } netLeave(); homePage('main'); };
+  $('homeBack').onclick = () => {
+    if (switching) { closeHome(); return; }
+    if (net && net.mode === 'guest') { try { localStorage.removeItem(GUEST_KEY); } catch (e) { /* ignore */ } setRejoin(null); } // left on purpose: don't follow the host on next open
+    netLeave(); homePage('main');
+  };
   $('btnSwitch').onclick = openSwitch;
   // Ask first, since going to the menu ends the game (online: drops you out of it)
   $('menuBtn').onclick = () => {
@@ -5174,11 +5213,29 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // Full screen (2026-12-08): Android/desktop browsers can hide their bars, but only right after a tap, so we
   // ask on taps until it's on (a back swipe on Android drops out of full screen; the next tap puts it back).
   // iPhone can't do this in Safari: there it's "Add to Home Screen" (manifest + apple meta tags in index.html).
-  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  // The top-right square turns it on/off (2026-12-08); remembered on this phone. Default on.
+  const FULL_KEY = 'champaign.full';
+  let fullWant = true; try { fullWant = localStorage.getItem(FULL_KEY) !== 'off'; } catch (e) { /* ignore */ }
+  // Two squares, same switch: in game (#fullBtn, top right) and on the room page (#homeFull, opposite Back)
+  const fullBtns = [$('fullBtn'), $('homeFull')].filter(Boolean);
+  const fullShow = () => fullBtns.forEach((b) => b.classList.toggle('on', !!document.fullscreenElement));
+  // (installed app included since 2026-12-08: the manifest is "standalone" now, so the square can switch it there too)
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+    fullBtns.forEach((b) => { b.hidden = false; });
+    fullShow();
+    document.addEventListener('fullscreenchange', fullShow);
+    fullBtns.forEach((b) => b.addEventListener('click', () => {
+      fullWant = !document.fullscreenElement;
+      try { localStorage.setItem(FULL_KEY, fullWant ? 'on' : 'off'); } catch (e) { /* ignore */ }
+      if (!fullWant) document.exitFullscreen().catch(() => {});
+      else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }));
+  }
   window.addEventListener('pointerup', (e) => {
     backArm();
     const el = document.documentElement;
-    if (standalone || document.fullscreenElement || !document.fullscreenEnabled || !el.requestFullscreen) return;
+    if (fullBtns.includes(e.target)) return; // its own click decides
+    if (!fullWant || document.fullscreenElement || !document.fullscreenEnabled || !el.requestFullscreen) return;
     if (e.target.closest && e.target.closest('input, textarea')) return; // typing a name/code: leave the keyboard alone
     el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* not allowed here (e.g. inside a frame) */ });
   }, true);
@@ -5263,7 +5320,15 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // the game starts from the home page once a room is picked (sprites load meanwhile)
   var spritesReady = Promise.race([roomsReady.then(preloadSprites), sleep(6000)]);
   const joinLink = /^[A-Z]{4}$/.test((new URLSearchParams(location.search).get('join') || '').toUpperCase());
-  const homeReady = Promise.all([loadFont('Limelight'), checkRejoin()] // the Join card's text (Join / Rejoin ABCD) is settled before the menu shows
+  // Opening the app after playing as a guest (last 10 min): follow the host straight back in, to their
+  // lobby (room page) or the game going on, instead of the main menu + a Rejoin card (2026-12-08)
+  const rejoinCheck = checkRejoin().then(() => {
+    if (!rejoinCode || joinLink || net || !$('netName').value.trim() || !['start', 'main'].includes($('home').dataset.mode)) return;
+    homePage('join');
+    $('netCode').value = rejoinCode;
+    joinGame();
+  });
+  const homeReady = Promise.all([loadFont('Limelight'), rejoinCheck] // the Join card's text (Join / Rejoin ABCD) is settled before the menu shows
     .concat((DECK ? ['deck_ut_logo_white.png'] : ['S', 'H', 'C', 'D'].map((k) => 'suit_' + k + '_large.png')).map(loadPic))
     .concat(joinLink ? [roomsReady] : [])); // a ?join link opens straight onto a room page
   document.documentElement.classList.add('menuWait');
@@ -5288,7 +5353,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // Sliding menus (baked in 2026-12-08 from the test link): wrap the menus into 2 felt "cards" that slide sideways
   // (A = title + main buttons, B = room page + Back). The look is in style.css "MENU LOOKS" (html.slideMenus).
   (function slideMenus() {
-    const home = $('home'), t = $('homeTitle'), pm = $('pgMain'), pr = $('pgRooms'), bk = $('homeBack');
+    const home = $('home'), t = $('homeTitle'), pm = $('pgMain'), pr = $('pgRooms'), bk = $('homeBack'), fs = $('homeFull');
     if (!home || !t || !pm || !pr || !bk) return;
     const clip = document.createElement('div'); clip.id = 'feltClip';
     const a = document.createElement('div'); a.id = 'slideA'; a.className = 'slide';
@@ -5298,7 +5363,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     const deco = document.createElement('div'); deco.id = 'feltDeco';
     deco.innerHTML = '<div id="feltDiv"></div><div id="feltRow">' +
       ['S', 'H', 'C', 'D'].map((k) => `<i style="--s:url(sprites/suit_${k}_large.png)"></i>`).join('') + '</div>';
-    a.append(deco, t, pm); b.append(pr, bk); clip.append(a, b);
+    a.append(deco, t, pm); b.append(pr, bk); if (fs) b.append(fs); clip.append(a, b);
   })();
   window.__champaign = { get state() { return S; }, Engine, act, render, get me() { return ME; }, get net() { return net; } }; // for testing in the console
 })();
