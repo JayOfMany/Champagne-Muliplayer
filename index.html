@@ -822,6 +822,38 @@ html[data-theme="vegas"] #lines { display: block; }
 #fx { --cw: 21cqw; position: absolute; left: 50cqw; top: 50cqh; width: 46cqw; height: 46cqw;
       transform: translate(-50%, -50%); pointer-events: none; z-index: 55; } /* above my hand: a pickup slides over it */
 #fx .card { left: 50%; top: 50%; }
+/* "Bird it" (Picnic, TEST 2026-12-08): a soft, blurry bird shadow that sweeps over and carries the burned stack off.
+   Over the cards (fx 55), under the leaf shade (dapple 70) so the trees' light still falls on it. */
+.birdShadow { position: absolute; left: 0; top: 0; z-index: 56; pointer-events: none; } /* gliding (no flap); blur is in the SVG (ui.js makeBird) */
+.birdShadow svg { display: block; width: 100%; height: 100%; fill: #0b1019; }
+/* Picnic ants (TEST 2026-12-08, ui.js "Picnic ants"): crumbs + ants on the blanket, under the cards' flying layer (fx 55)
+   and under the leaf shade (70). Positions are set from JS with `translate` (the element's middle = the point). */
+#antLayer { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; } /* first in #world: under rails, deck (1), pile (2), hand (3) */
+/* a toasted bread crumb (user's photo): rough clumpy outline + porous spots are random per crumb (ui.js dropCrumb, on the inner <b>).
+   The outer <i> only carries the soft shadow (a clip-path would cut a shadow off), so the shadow follows the rough outline. */
+.crumb { position: absolute; left: 0; top: 0; width: calc(1.6cqw * var(--crumbK, 1)); height: calc(1.4cqw * var(--crumbK, 1)); margin: calc(-.7cqw * var(--crumbK, 1)) 0 0 calc(-.8cqw * var(--crumbK, 1)); display: block;
+  filter: drop-shadow(0 .5cqw .25cqw rgba(30,40,60,.5)); animation: crumbDrop .6s linear backwards; } /* not turned: so the shadow always falls down the screen */
+.crumb > b { display: block; width: 100%; height: 100%; background: #c4843f; rotate: var(--r); } /* only the bread turns */
+/* drops like the emotes: in big from above, lands, one small bounce. Its shadow starts far + soft and tightens as it lands. */
+@keyframes crumbDrop {
+  0% { opacity: 0; scale: 1.5; filter: drop-shadow(0 2cqw .8cqw rgba(30,40,60,.12)); animation-timing-function: cubic-bezier(.55,0,1,.45); }
+  18% { opacity: 1; }
+  48% { scale: 1; filter: drop-shadow(0 .5cqw .25cqw rgba(30,40,60,.5)); animation-timing-function: ease-out; }
+  74% { scale: 1.14; filter: drop-shadow(0 .85cqw .35cqw rgba(30,40,60,.38)); animation-timing-function: ease-in; }
+  100% { scale: 1; filter: drop-shadow(0 .5cqw .25cqw rgba(30,40,60,.5)); }
+}
+/* a small ant drawn after the user's ink reference, flat near-black blue-grey (was: cute, big head, big round head, shiny eyes, curly feelers */
+.ant { position: absolute; left: 0; top: 0; width: calc(1.9cqw * var(--antK, 1)); height: calc(2.85cqw * var(--antK, 1)); margin: calc(-1.43cqw * var(--antK, 1)) 0 0 calc(-.95cqw * var(--antK, 1));
+  filter: drop-shadow(var(--sx, 0) var(--sy, .2cqw) .1cqw rgba(20,30,50,.3)); } /* ui.js turns the offset against the ant's turn: always straight down */
+.ant svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #252b36; }
+.ant svg g path, .ant svg .feel { fill: none; stroke: #252b36; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; }
+.ant svg .eye { fill: #fff8ea; }
+.ant svg .shine { display: none; } /* flat look */
+.ant .legA, .ant .legB { transform-origin: 10px 12.6px; }
+.ant.walk .legA { animation: antLegs var(--antLegMs, .1s) linear infinite alternate; }
+.ant.walk .legB { animation: antLegs var(--antLegMs, .1s) linear infinite alternate-reverse; }
+@keyframes antLegs { from { rotate: -10deg; } to { rotate: 10deg; } }
+.ant.carry .crumb { left: 50%; top: -.25cqw; animation: none; filter: none; } /* the ant's shadow covers it */ /* held up front, in its jaws */
 /* Win tantrum: everyone's hands flung onto the table */
 #tantrum { position: absolute; inset: 0; pointer-events: none; z-index: 46; }
 #tantrum .card { --cw: 21cqw; left: 0; top: 0; }
@@ -1086,6 +1118,22 @@ html.slideMenus #home.gone[data-mode] #slideB { transform: none; }
 html.slideMenus #home :is(#pgMain > .hcard, #homeBack, #homeFull, #pickText, #netInfo) { transform: none !important; transition: none !important; } /* header + host/join card are locked to the felt card; only the room cards glide up */
 html.slideMenus #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms :is(.hcard, .pick) { transition-delay: calc(.45s + var(--i, 0) * .07s); } /* room cards glide up once the felt card has swung in */
 html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !important; }
+
+/* 🐜 ant test sliders (ui.js ANT_TWEAKS): Picnic only, bottom-left */
+#antTweakBtn { display: none; position: fixed; left: 8px; bottom: 8px; z-index: 190; width: 40px; height: 40px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.85); font-size: 20px; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+html[data-theme="picnic"] #antTweakBtn { display: block; }
+#antTweaks { display: none; position: fixed; left: 8px; bottom: 56px; z-index: 191; width: min(300px, 86vw); max-height: 70vh; overflow: auto;
+  background: rgba(255,255,255,.95); color: #222; border-radius: 10px; padding: 8px 12px; font: 13px sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#antTweaks.open { display: block; }
+#antTweaks .hd { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 15px; }
+#antTweaks h4 { margin: 8px 0 2px; font-size: 12px; text-transform: uppercase; color: #777; }
+#antTweaks label { display: block; margin: 4px 0; }
+#antTweaks label b { float: right; }
+#antTweaks input { width: 100%; }
+#antTweaks .ft { display: flex; gap: 8px; margin-top: 8px; }
+#antTweaks button { font: inherit; padding: 4px 10px; }
+#antTweaks textarea { width: 100%; height: 5em; margin-top: 8px; font: 11px monospace; }
 
 </style>
 
@@ -2294,7 +2342,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     const burnEv = fresh.find((e) => e.t === 'burn');
     if (burnEv) {
       setTimeout(wipeBurned, landAt + 150);
-      burnClearAt = Date.now() + landAt + 150 + BURN_WIPE_MAX; // bots wait for the table to clear
+      burnClearAt = Date.now() + landAt + 150 + (birdRoom() ? BIRD_MAX : BURN_WIPE_MAX); // bots wait for the table to clear
     } else if (fresh.some((e) => e.t === 'play' || e.t === 'flipFail')) {
       wipeBurned(); // a new card is coming down: any burned cards still sitting there go NOW, so none look left behind
     }
@@ -2307,8 +2355,10 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // tidy straight-line pickup).
   function wipeBurned() {
     const fx = $('fx');
+    if (birdNow) birdNow(); // Picnic: a card is coming down before the bird's swoop: it swoops now
     const cards = Array.from(fx.querySelectorAll('.card.burning:not(.wiping)'));
     if (!cards.length) return;
+    if (birdRoom()) { birdBurn(fx, cards); return; }
     const t = $('table'), far = Math.hypot(t.clientWidth, t.clientHeight) * 0.85;
     let last = 0;
     cards.forEach((el) => {
@@ -2327,6 +2377,89 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     });
     // nothing gets left behind
     setTimeout(() => fx.querySelectorAll('.card.burning.wiping').forEach((c) => c.remove()), last + 100);
+  }
+  // ---- "Bird it" (Picnic only, TEST 2026-12-08): the family says "bird it" instead of "burn it". In the Picnic a burn =
+  // a bird's faint shadow passes high overhead, then a second later swoops in big and dark from the other side and
+  // carries the burned stack off (replaces the blow-apart above). Numbers = the user's picks from bird_demo.html's sliders.
+  // Each phone draws its own (directions are random). A card played before the swoop makes it come at once.
+  const BIRD = { hiMs: 580, hiSize: 1.2, hiDark: 0.35, hiBlur: 5, gapMs: 900, swMs: 880, swSize: 2.4, swDark: 1, swMotion: 9, swSide: 3, swStart: 0.8, swEnd: 0.8 };
+  const BIRD_MAX = BIRD.gapMs + BIRD.swMs; // ms from the burn until the stack is gone (bots wait this long)
+  const birdRoom = () => document.documentElement.dataset.theme === 'picnic';
+  const BIRD_PATH = 'M100 0L97 6C94 7 92 10 92 15C92 19 93 22 94 24C80 22 60 18 40 20C28 21 16 24 6 30L1 34L12 34L3 40L15 39L6 46L18 44L11 51L22 48L18 55L28 51L34 56L40 54L46 59L52 56L58 61L64 58L70 62L76 59L84 60L90 56C91 60 90 64 88 66L82 96L88 99L94 97L100 100L106 97L112 99L118 96L112 66C110 64 109 60 110 56L116 60L124 59L130 62L136 58L142 61L148 56L154 59L160 54L166 56L172 51L182 55L178 48L189 51L182 44L194 46L185 39L197 40L188 34L199 34L194 30C184 24 172 21 160 20C140 18 120 22 106 24C107 22 108 19 108 15C108 10 106 7 103 6Z';
+  let birdFid = 0, birdNow = null;
+  // a bird of prey seen from below, facing up; its blur is in the drawing: `side` across, `motion` along the flight (= motion blur)
+  function makeBird(t, span, side, motion, cssBlur) {
+    const id = 'bmb' + (++birdFid), b = document.createElement('div');
+    b.className = 'birdShadow';
+    b.style.width = span + 'px'; b.style.height = span * 0.55 + 'px';
+    if (cssBlur) b.style.filter = 'blur(' + cssBlur + 'px)';
+    b.innerHTML = '<svg viewBox="0 0 200 110" preserveAspectRatio="none" overflow="visible"><filter id="' + id + '" x="-30%" y="-80%" width="160%" height="260%">' +
+      '<feGaussianBlur stdDeviation="' + side + ' ' + motion + '"/></filter><path filter="url(#' + id + ')" d="' + BIRD_PATH + '"/></svg>';
+    t.appendChild(b);
+    return b;
+  }
+  function birdBurn(fx, cards) {
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight;
+    cards.forEach((el) => { el.classList.add('wiping'); el.style.transition = 'none'; }); // these are taken (a 2nd burn makes its own bird)
+    // 1) high up: a faint, soft shadow drifts over (doesn't touch the cards)
+    const d = Math.random() < 0.5 ? 1 : -1;
+    {
+      const span = W * BIRD.hiSize, off = span * 0.4, slope = (Math.random() - 0.5) * 0.7, cy = H * (0.38 + Math.random() * 0.24);
+      const ax = d > 0 ? -off : W + off, bx = d > 0 ? W + off : -off, ay = cy + slope * (ax - W / 2), by = cy + slope * (bx - W / 2);
+      // Above the trees (2026-12-08): drawn INTO the leaf-shade layer (#dapple, which multiplies onto the table) with
+      // "darken", so where a tree already shades the blanket the bird adds nothing: the shadows merge like real ones.
+      // Its colour = black at hiDark strength over white (the shade layer's "no shade").
+      const dap = $('dapple'), inShade = dap && getComputedStyle(dap).display !== 'none';
+      const host = inShade ? dap : t, hr = host.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      const ox = tr.left - hr.left, oy = tr.top - hr.top; // table pixels → shade-layer pixels
+      const at = (x, y) => (x + ox - span / 2) + 'px ' + (y + oy - span * 0.275) + 'px';
+      const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI + 90;
+      const hi = makeBird(host, span, 1.6, 5, BIRD.hiBlur);
+      if (inShade) {
+        const g = Math.round(255 - BIRD.hiDark * (255 - 11)), b = Math.round(255 - BIRD.hiDark * (255 - 25));
+        hi.style.mixBlendMode = 'darken'; hi.style.zIndex = 'auto';
+        hi.querySelector('svg').style.fill = 'rgb(' + g + ',' + g + ',' + b + ')';
+      }
+      hi.animate([{ translate: at(ax, ay), rotate: ang + 'deg', opacity: inShade ? 1 : BIRD.hiDark }, { translate: at(bx, by), rotate: ang + 'deg', opacity: inShade ? 1 : BIRD.hiDark }],
+        { duration: BIRD.hiMs, easing: 'linear', fill: 'both' }).onfinish = () => hi.remove();
+    }
+    // 2) a moment later: the swoop from the other side
+    let timer = 0;
+    const go = () => { clearTimeout(timer); if (birdNow === go) birdNow = null; birdSwoop(t, fx, cards, -d); };
+    timer = setTimeout(go, BIRD.gapMs);
+    birdNow = go;
+  }
+  // dives in (growing), takes the stack at full size, climbs away (shrinking). From the grab on the cards use the bird's own
+  // keyframe + easing, so they stay exactly under it; they fade just after the grab so none peek out.
+  function birdSwoop(t, fx, cards, dir) {
+    cards = cards.filter((el) => el.isConnected);
+    if (!cards.length) return;
+    const W = t.clientWidth, fr = t.getBoundingClientRect();
+    let px = 0, py = 0; // the stack's middle, in table pixels
+    cards.forEach((el) => { const r = el.getBoundingClientRect(); px += r.left + r.width / 2 - fr.left; py += r.top + r.height / 2 - fr.top; });
+    px /= cards.length; py /= cards.length;
+    const slope = (Math.random() - 0.5) * 0.9, span = W * BIRD.swSize, off = span * 0.35;
+    const ax = dir > 0 ? -off : W + off, bx = dir > 0 ? W + off : -off;
+    const ay = py + slope * (ax - px), by = py + slope * (bx - px);
+    const sPass = Math.min(0.95, Math.max(0.05, (px - ax) / (bx - ax))); // when it's over the stack (0..1)
+    const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI + 90, at = (x, y) => (x - span / 2) + 'px ' + (y - span * 0.275) + 'px';
+    const DIVE = 'cubic-bezier(.55,0,1,.7)', CLIMB = 'cubic-bezier(0,.3,.45,1)'; // speeding up into the grab, slowing as it climbs off
+    const bird = makeBird(t, span, BIRD.swSide, BIRD.swMotion);
+    bird.animate([
+      { translate: at(ax, ay), rotate: ang + 'deg', scale: BIRD.swStart, opacity: BIRD.swDark * 0.85, offset: 0, easing: DIVE },
+      { translate: at(px, py), rotate: ang + 'deg', scale: 1, opacity: BIRD.swDark, offset: sPass, easing: CLIMB },
+      { translate: at(bx, by), rotate: (ang + dir * 6) + 'deg', scale: BIRD.swEnd, opacity: BIRD.swDark * 0.85, offset: 1 }],
+      { duration: BIRD.swMs, fill: 'both' }).onfinish = () => bird.remove();
+    cards.forEach((el) => {
+      el.animate([
+        { translate: '0px 0px', rotate: '0deg', scale: 1, offset: 0 },
+        { translate: '0px 0px', rotate: '0deg', scale: 1, offset: sPass, easing: CLIMB },
+        { translate: (bx - px) + 'px ' + (by - py) + 'px', rotate: (Math.random() - 0.5) * 20 + 'deg', scale: .45, offset: 1 }],
+        { duration: BIRD.swMs, fill: 'both' }).onfinish = () => el.remove();
+      el.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: sPass }, { opacity: 0, offset: Math.min(1, sPass + 0.14) }, { opacity: 0, offset: 1 }],
+        { duration: BIRD.swMs, fill: 'both' });
+    });
+    setTimeout(() => { cards.forEach((c) => c.remove()); bird.remove(); }, BIRD.swMs + 150); // nothing left behind
   }
 
   // Someone won: everyone else throws a tantrum. Table cards get shoved in
@@ -4324,6 +4457,231 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     window.addEventListener('pointercancel', matUp);
   });
 
+  // ---------------------------------------------------------------- Picnic ants (TEST, 2026-12-08)
+  // Tap the empty blanket = drop a crumb of flatbread. A moment later a little ant comes in near a random corner,
+  // walks AROUND every card (table stacks, deck, pile, your hand) using a grid path-finder, picks the crumb up and
+  // carries it off to another corner. It re-plans often, so cards that move (deal, plays) are avoided too. If a card
+  // still lands on it, it's under it (the ants' layer is the first thing in #world). This phone only (not sent online).
+  const ANT_CELL = 8; // path grid square (px)
+  // tunables (TEST: the 🐜 sliders in the Picnic change these and save them on this phone)
+  const ANT_DEF = { size: 1.5, crumb: 1.2, speed: 20, run: 1.25, wait: 700, pause: 350, gap: 9, spread: 8, wobble: 0.1, turn: 9, legs: 80, max: 12 }; // user's slider picks 2026-12-08 (max 4 → 12: safe on phones, each ant re-plans its path ~2.5×/s)
+  const AP = Object.assign({}, ANT_DEF);
+  try { Object.assign(AP, JSON.parse(localStorage.getItem('champaign.antTweaks2') || '{}')); } catch (e) { /* ignore */ }
+  const antOn = () => document.documentElement.dataset.theme === 'picnic';
+  // facing up, after the user's ink-drawing reference (2026-12-08): small round head, long elbowed feelers, thin
+  // waist, big round rear, six thin legs with knees. Legs walk in two "tripods" that take turns (legA / legB).
+  const ANT_SVG = '<svg viewBox="0 0 20 30">' +
+    '<g class="legA"><path d="M9.2 11.6L6.4 9.6L5.2 6.6M10.8 12.6L14.6 12.8L17 15.6M9.2 13.6L6.6 17.2L5.6 22"/></g>' +
+    '<g class="legB"><path d="M10.8 11.6L13.6 9.6L14.8 6.6M9.2 12.6L5.4 12.8L3 15.6M10.8 13.6L13.4 17.2L14.4 22"/></g>' +
+    '<path class="feel" d="M9.2 6.6L8.4 3L5.2 1.6M10.8 6.6L12 3.4L15.4 2.4"/>' +
+    '<path d="M10 5.4C11.6 5.4 12.7 6.6 12.6 8.1C12.5 9.6 11.3 10.4 10 10.4C8.6 10.4 7.5 9.5 7.5 8C7.5 6.6 8.5 5.4 10 5.4Z"/>' +
+    '<ellipse cx="10" cy="12.6" rx="1.4" ry="2.3"/><circle cx="10" cy="15.7" r=".9"/>' +
+    '<path d="M10 16.4C12.5 16.3 14.1 18.4 14 21C13.9 23.9 12.2 25.8 10 25.8C7.6 25.8 6 23.7 6.1 20.9C6.2 18.3 7.7 16.4 10 16.4Z"/></svg>';  const ants = [];
+  let antRaf = 0, antTap = null;
+  function antLayer() {
+    let l = $('antLayer');
+    if (!l) { l = document.createElement('div'); l.id = 'antLayer'; $('world').prepend(l); }
+    return l;
+  }
+  // Grid of blocked squares: every card on the table and in your hand, plus ANT_GAP around each
+  function antGrid(W, H) {
+    const cols = Math.ceil(W / ANT_CELL), rows = Math.ceil(H / ANT_CELL), g = new Uint8Array(cols * rows);
+    const tr = $('table').getBoundingClientRect(), m = AP.gap;
+    // 1 = a table card (never walk there), 2 = your hand (walks under it only when there's no way round: it spans the table)
+    document.querySelectorAll('#myHand .card, #seats .card, #deck .card, #pile .card').forEach((c) => {
+      const r = c.getBoundingClientRect(), v = c.closest('#myHand, .shadowHand') ? 2 : 1; // players' hands = soft
+      if (!r.width) return;
+      const x0 = Math.max(0, Math.floor((r.left - tr.left - m) / ANT_CELL)), x1 = Math.min(cols - 1, Math.floor((r.right - tr.left + m) / ANT_CELL));
+      const y0 = Math.max(0, Math.floor((r.top - tr.top - m) / ANT_CELL)), y1 = Math.min(rows - 1, Math.floor((r.bottom - tr.top + m) / ANT_CELL));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (g[y * cols + x] !== 1) g[y * cols + x] = v;
+    });
+    return { g, cols, rows };
+  }
+  const antCell = (p, gr) => ({ x: Math.min(gr.cols - 1, Math.max(0, Math.floor(p.x / ANT_CELL))), y: Math.min(gr.rows - 1, Math.max(0, Math.floor(p.y / ANT_CELL))) });
+  const antAt = (p, gr) => { const c = antCell(p, gr); return gr.g[c.y * gr.cols + c.x]; };
+  const antFree = (p, gr) => antAt(p, gr) !== 1;
+  // is the straight line a→b clear of cards? (checked every 3px; under the hand only if hand is ok)
+  function antClear(a, b, gr, hand) {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3);
+    for (let k = 1; k < n; k++) { const v = antAt({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, gr); if (v === 1 || (v === 2 && !hand)) return false; }
+    return true;
+  }
+  // a spot just off the table near corner k (0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left), whose way in is clear
+  function antCorner(k, W, H, gr) {
+    const pad = 16, right = k === 1 || k === 2, bottom = k === 2 || k === 3;
+    let p;
+    for (let tries = 0; tries < 30; tries++) {
+      const along = (n) => Math.random() * n * (AP.spread / 100 + tries * 0.01); // near the corner first, further out if it's blocked
+      p = Math.random() < 0.5 ? { x: right ? W + pad : -pad, y: bottom ? H - along(H) : along(H) } : { x: right ? W - along(W) : along(W), y: bottom ? H + pad : -pad };
+      const inside = { x: Math.min(W - 1, Math.max(1, p.x)), y: Math.min(H - 1, Math.max(1, p.y)) };
+      if (antFree(inside, gr)) return p;
+    }
+    return p;
+  }
+  // A* on the grid (8 directions), then pulled tight into straight lines that never cross a card
+  function antPath(a, b, gr) {
+    const { g, cols, rows } = gr, N = cols * rows;
+    const s = antCell(a, gr), e = antCell(b, gr), si = s.y * cols + s.x, ei = e.y * cols + e.x;
+    const open = [si], from = new Int32Array(N).fill(-1), cost = new Float32Array(N).fill(Infinity), f = new Float32Array(N).fill(Infinity), done = new Uint8Array(N);
+    const h = (i) => Math.hypot(i % cols - e.x, Math.floor(i / cols) - e.y);
+    cost[si] = 0; f[si] = h(si);
+    let found = false;
+    for (let guard = 0; open.length && guard < 40000; guard++) {
+      let bi = 0; for (let k = 1; k < open.length; k++) if (f[open[k]] < f[open[bi]]) bi = k;
+      const cur = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+      if (cur === ei) { found = true; break; }
+      if (done[cur]) continue;
+      done[cur] = 1;
+      const cx = cur % cols, cy = Math.floor(cur / cols);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        const ni = ny * cols + nx;
+        if (done[ni]) continue;
+        // card squares (and the gap round them) are very costly, not walls: so a crumb dropped right next to a card is still
+        // reached (through the gap, never over the card if there's any way round), and the search can't fail into a straight line
+        const corner = dx && dy && (g[cy * cols + nx] === 1 || g[ny * cols + cx] === 1) ? 40 : 0; // no cutting card corners
+        const nc = cost[cur] + (dx && dy ? 1.414 : 1) + (g[ni] === 1 ? 40 : g[ni] === 2 ? 3 : 0) + corner;
+        if (nc < cost[ni]) { cost[ni] = nc; from[ni] = cur; f[ni] = nc + h(ni); open.push(ni); }
+      }
+    }
+    if (!found) return [a, b];
+    const pts = [];
+    for (let i = ei; i !== -1 && i !== si; i = from[i]) pts.push({ x: (i % cols + 0.5) * ANT_CELL, y: (Math.floor(i / cols) + 0.5) * ANT_CELL });
+    pts.reverse();
+    const all = [a].concat(pts, [b]), out = [a];
+    const handBy = [0]; all.forEach((p, k) => { handBy[k + 1] = handBy[k] + (antAt(p, gr) === 2 ? 1 : 0); }); // hand squares on the path so far
+    // string pulling: from each kept point, jump to the furthest point still in a clear straight line
+    // (a shortcut may go under the hand only where the found path already did)
+    for (let i = 0; i < all.length - 1;) {
+      let j = all.length - 1;
+      while (j > i + 1 && !antClear(all[i], all[j], gr, handBy[j + 1] - handBy[i] > 0)) j--;
+      out.push(all[j]); i = j;
+    }
+    return out;
+  }
+  function dropCrumb(x, y) {
+    if (ants.length >= AP.max) return;
+    const crumb = document.createElement('i');
+    crumb.className = 'crumb';
+    crumb.innerHTML = '<b></b>';
+    const bread = crumb.firstChild; // the shaped bread (the outer one holds the shadow)
+    // a torn little piece of flatbread: a rough, uneven outline every time
+    const n = 14, o = Math.random() * 6.28, poly = [];
+    for (let k = 0; k < n; k++) { const ang = o + k / n * 6.28, r = 28 + Math.random() * 22; poly.push((50 + Math.cos(ang) * r).toFixed(0) + '% ' + (50 + Math.sin(ang) * r).toFixed(0) + '%'); }
+    bread.style.clipPath = 'polygon(' + poly.join(',') + ')';
+    // toasted, porous inside (after the user's crumb photo): dark holes + light bits scattered at random
+    const spot = (c, s) => 'radial-gradient(circle at ' + (20 + Math.random() * 60).toFixed(0) + '% ' + (20 + Math.random() * 60).toFixed(0) + '%, ' + c + ' 0 ' + s + '%, transparent ' + (s + 5) + '%)';
+    const pores = []; for (let k = 0; k < 12; k++) pores.push(spot('#86501f', 2 + Math.random() * 3)); for (let k = 0; k < 9; k++) pores.push(spot('#ebb978', 1.5 + Math.random() * 3));
+    bread.style.backgroundImage = pores.join(',') + ',radial-gradient(circle at 45% 40%, #d79a55, #c4843f 60%, #a5672c 90%)';
+    crumb.style.setProperty('--r', Math.round(Math.random() * 360) + 'deg');
+    crumb.style.translate = x + 'px ' + y + 'px';
+    antLayer().appendChild(crumb);
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight, gr = antGrid(W, H);
+    const kIn = Math.floor(Math.random() * 4), kOut = (kIn + 1 + Math.floor(Math.random() * 3)) % 4; // in and out by different corners
+    const start = antCorner(kIn, W, H, gr);
+    const el = document.createElement('div');
+    el.className = 'ant';
+    el.innerHTML = ANT_SVG;
+    el.style.visibility = 'hidden';
+    antLayer().appendChild(el);
+    ants.push({ el, crumb, x: start.x, y: start.y, path: null, step: 0, plan: 0, goal: { x, y }, kOut, exit: null, phase: 'wait',
+      until: performance.now() + AP.wait * (1 + Math.random()), speed: W * AP.speed / 100 * (0.9 + Math.random() * 0.2), wob: Math.random() * 6, last: performance.now(), ang: null });
+    if (!antRaf) antRaf = requestAnimationFrame(antTick);
+  }
+  function antTick(now) {
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight;
+    let gr = null;
+    const grid = () => gr || (gr = antGrid(W, H));
+    for (let i = ants.length - 1; i >= 0; i--) {
+      const a = ants[i], dt = Math.min(0.05, (now - a.last) / 1000);
+      a.last = now;
+      if (!a.el.isConnected) { ants.splice(i, 1); continue; }
+      if (a.phase === 'wait') {
+        if (now < a.until) continue;
+        a.phase = 'in'; a.el.style.visibility = ''; a.plan = 0;
+      }
+      if (a.phase === 'grab') { // stops, then lifts the crumb
+        if (now < a.until) continue;
+        a.phase = 'out'; a.el.classList.add('carry'); a.el.appendChild(a.crumb); a.crumb.style.translate = '';
+        a.exit = antCorner(a.kOut, W, H, grid()); a.plan = 0;
+      }
+      if (now >= a.plan) { a.path = antPath(a, a.phase === 'in' ? a.goal : a.exit, grid()); a.step = 1; a.plan = now + 400; } // re-plan: cards move
+      let wp = a.path[a.step];
+      while (a.step < a.path.length - 1 && Math.hypot(wp.x - a.x, wp.y - a.y) < 4) wp = a.path[++a.step];
+      const dx = wp.x - a.x, dy = wp.y - a.y, dist = Math.hypot(dx, dy), last = a.step >= a.path.length - 1;
+      if (last && dist < 4) {
+        if (a.phase === 'in') { a.phase = 'grab'; a.until = now + AP.pause; a.el.classList.remove('walk'); continue; }
+        a.el.remove(); a.crumb.remove(); ants.splice(i, 1); continue;
+      }
+      // face the next point (quick turn) with just a tiny wobble in the look; the walk itself stays on the line
+      a.wob += dt * 12;
+      const want = Math.atan2(dy, dx);
+      if (a.ang === null) a.ang = want;
+      let d = want - a.ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+      a.ang += d * Math.min(1, dt * AP.turn);
+      const v = Math.min(dist, a.speed * (a.phase === 'out' ? AP.run : 1) * dt);
+      a.x += dx / dist * v; a.y += dy / dist * v;
+      a.el.classList.add('walk');
+      a.el.style.translate = a.x + 'px ' + a.y + 'px';
+      const rot = a.ang + Math.sin(a.wob) * AP.wobble + Math.PI / 2;
+      a.el.style.rotate = (rot * 180 / Math.PI) + 'deg';
+      // the shadow is drawn before the turn, so turn its offset the other way: it always falls straight down the screen
+      a.el.style.setProperty('--sx', (0.2 * Math.sin(rot)).toFixed(3) + 'cqw'); a.el.style.setProperty('--sy', (0.2 * Math.cos(rot)).toFixed(3) + 'cqw');
+    }
+    antRaf = ants.length ? requestAnimationFrame(antTick) : 0;
+  }
+  $('table').addEventListener('pointerdown', (e) => {
+    if (e.button || !antOn()) return;
+    if (e.target.closest('.card, button, input, label, #deck:has(.card), #pile.pickable, .istack, #home, #winScreen')) return; // same as carving
+    antTap = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  $('table').addEventListener('pointerup', (e) => {
+    const tp = antTap; antTap = null;
+    if (!tp || !antOn() || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 10 || performance.now() - tp.t > 500) return; // a tap, not a drag
+    const r = $('table').getBoundingClientRect();
+    dropCrumb(e.clientX - r.left, e.clientY - r.top);
+  });
+  // ---- 🐜 test sliders (Picnic only). A button bottom-left opens a panel; changes apply at once and are saved on this
+  // phone. "Copy" puts the numbers on the clipboard to paste to Claude. ANT_TWEAKS = false removes the button.
+  const ANT_TWEAKS = true;
+  const antCss = () => { const s = document.documentElement.style; s.setProperty('--antK', AP.size); s.setProperty('--crumbK', AP.crumb); s.setProperty('--antLegMs', AP.legs + 'ms'); };
+  antCss();
+  if (ANT_TWEAKS) {
+    const ROWS = [['Ant', 'size', 'Ant size (×)', 0.4, 3, 0.05], ['Ant', 'speed', 'Walk speed', 4, 60, 1], ['Ant', 'run', 'Run-off speed (× walk)', 1, 3, 0.05],
+      ['Ant', 'legs', 'Leg step (ms, lower = faster)', 40, 300, 5], ['Ant', 'wobble', 'Wobble', 0, 0.6, 0.01],
+      ['Path', 'gap', 'Space kept from cards (px)', 0, 40, 1], ['Path', 'spread', 'Corner spread (% of edge)', 2, 60, 1], ['Path', 'turn', 'Turn quickness', 3, 40, 1],
+      ['Timing', 'wait', 'Wait before ant comes (ms)', 0, 3000, 50], ['Timing', 'pause', 'Pause at crumb (ms)', 0, 2000, 50],
+      ['Crumb', 'crumb', 'Crumb size (×)', 0.4, 3, 0.05], ['Crumb', 'max', 'Max crumbs at once', 1, 20, 1]];
+    const btn = document.createElement('button'), box = document.createElement('div');
+    btn.id = 'antTweakBtn'; btn.textContent = '🐜'; box.id = 'antTweaks';
+    let html = '', sec = '';
+    ROWS.forEach(([s, k, name, mn, mx, st]) => {
+      if (s !== sec) { html += '<h4>' + s + '</h4>'; sec = s; }
+      html += '<label>' + name + ' <b data-o="' + k + '"></b><input type="range" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '"></label>';
+    });
+    box.innerHTML = '<div class="hd">Ant tweaks <button data-x>✕</button></div>' + html + '<div class="ft"><button data-copy>Copy settings</button><button data-reset>Reset</button></div>';
+    const sync = () => box.querySelectorAll('input').forEach((i) => { i.value = AP[i.dataset.k]; box.querySelector('[data-o="' + i.dataset.k + '"]').textContent = AP[i.dataset.k]; });
+    const save = () => { try { localStorage.setItem('champaign.antTweaks2', JSON.stringify(AP)); } catch (e) { /* ignore */ } antCss(); };
+    box.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return; AP[k] = +e.target.value; box.querySelector('[data-o="' + k + '"]').textContent = AP[k]; save(); });
+    box.addEventListener('click', (e) => {
+      if (e.target.dataset.x !== undefined) box.classList.remove('open');
+      if (e.target.dataset.reset !== undefined) { Object.assign(AP, ANT_DEF); sync(); save(); }
+      if (e.target.dataset.copy !== undefined) {
+        const txt = 'Ant settings: ' + JSON.stringify(AP);
+        // the old way first (works in more places, e.g. the app's browser pane), then the new one; the text also shows in the panel to copy by hand
+        const ta = box.querySelector('textarea') || box.appendChild(document.createElement('textarea'));
+        ta.value = txt; ta.readOnly = true; ta.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch (err) { /* ignore */ }
+        if (!ok && navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { e.target.textContent = 'Copied!'; }, () => { e.target.textContent = 'Copy the text below'; });
+        e.target.textContent = ok ? 'Copied!' : 'Copy the text below';
+        setTimeout(() => { e.target.textContent = 'Copy settings'; }, 1500);
+      }
+    });
+    btn.onclick = () => { sync(); box.classList.toggle('open'); };
+    document.body.append(btn, box);
+  }
   // ---------------------------------------------------------------- Online play
   // (network details: js/net.js). Every phone builds the same deck from the host's seed and
   // plays the same numbered list of moves, which only the host writes:
@@ -5380,7 +5738,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       ['S', 'H', 'C', 'D'].map((k) => `<i style="--s:url(sprites/suit_${k}_large.png)"></i>`).join('') + '</div>';
     a.append(deco, t, pm); b.append(pr, bk); if (fs) b.append(fs); clip.append(a, b);
   })();
-  window.__champaign = { get state() { return S; }, Engine, act, render, get me() { return ME; }, get net() { return net; } }; // for testing in the console
+  window.__champaign = { get state() { return S; }, Engine, act, render, wipeBurned, ants, antPath, antGrid, get me() { return ME; }, get net() { return net; } }; // for testing in the console
 })();
 
 </script>
