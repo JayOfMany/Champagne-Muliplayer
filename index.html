@@ -1155,7 +1155,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       <small id="leaveWhy">You'll drop out of the online game.</small>
     </div>
     <div id="kickAsk" hidden><!-- host: tap a player in the lobby list to remove them (ui.js "Kick") -->
-      <p><span id="kickAskText"></span><br><small>They can't rejoin this game.</small></p>
+      <p><span id="kickAskText"></span><br><small>For phones left behind. They can join again any time.</small></p>
       <button id="kickNo" class="textBtn">Cancel</button>
       <button id="kickYes" class="textBtn">Kick</button>
     </div>
@@ -4885,7 +4885,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       let mine = false;
       for (const [id, v] of Object.entries((net && net.votes) || {})) {
         if (!voteNow(v) || v.room !== card.dataset.room || !voterHere(id)) continue;
-        if (net && net.lobby && net.lobby.kick && net.lobby.kick[id]) continue; // kicked: their vote's gone too
+        if (net && net.kicked && net.kicked[id]) continue; // kicked: their vote's gone too
         const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(v.name);
         if (id === Net.myId) { b.classList.add('me'); mine = true; }
         else if (net && net.mode === 'host') { // host: tap someone's badge on a room card = kick them? (not a vote)
@@ -4909,7 +4909,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // Host: the room with the most votes (a tie = random pick among them); no votes = the room you're in
   function winningRoom() {
     const n = {};
-    const kicked = (net.lobby && net.lobby.kick) || {};
+    const kicked = net.kicked || {};
     for (const [id, v] of Object.entries(net.votes || {})) if (!kicked[id] && voteNow(v) && voterHere(id) && THEMES.includes(v.room)) n[v.room] = (n[v.room] || 0) + 1;
     const top = Math.max(0, ...Object.values(n));
     const best = Object.keys(n).filter((r) => n[r] === top);
@@ -4982,7 +4982,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     try { localStorage.removeItem(GUEST_KEY); } catch (e) { /* ignore */ }
     setRejoin(null);
     if (homeOpen) { netLeave(); homePage('main'); } else openHome();
-    netToast('The host removed you from this game.', 5000);
+    netToast('The host removed you from the room. Tap Join to come back.', 5000);
   }
   // games/CODE/lobby = { joins: {<id>: {id, name, at}}, vote: {<id>: {room, name}}, want: {<id>: round}, kick: {<id>: time} }
   // One live connection for all of it (phones only keep a few open at once).
@@ -4997,7 +4997,12 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
         for (const k of keys.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {};
         if (data === null) delete o[keys[keys.length - 1]]; else o[keys[keys.length - 1]] = data;
       }
-      const kicked = net.lobby.kick || {};
+      // Kick = push out, no ban (2026-12-08, user: it's for phones left lying around). It only counts against a join
+      // stamped BEFORE the kick: anyone who joins again (or whose phone wakes and re-stamps) is simply back in.
+      const kicks = net.lobby.kick || {}, joinsNow = net.lobby.joins || {};
+      const kicked = {};
+      Object.keys(kicks).forEach((id) => { if (typeof kicks[id] === 'number' && joinsNow[id] && (joinsNow[id].at || 0) <= kicks[id]) kicked[id] = true; });
+      net.kicked = kicked;
       if (net.mode === 'guest' && kicked[Net.myId]) { kickedOut(); return; } // the host removed me
       // who's in: in the order they joined (the host first), up to the seat limit (kicked players left out)
       const all = Object.values(net.lobby.joins || {}).filter((j) => j && j.id && !kicked[j.id]);
