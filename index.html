@@ -582,6 +582,7 @@ html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0
 #fbText { display: block; width: 100%; box-sizing: border-box; margin: 3cqw 0; padding: 2.5cqw; resize: none;
   font: 4cqw/1.35 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.08); border: 1px solid var(--glow); border-radius: 2cqw; }
 #joinAsk, #kickAsk { z-index: 210; }
+.vbadge.kickable { cursor: pointer; }
 #netList li.kickable { cursor: pointer; } /* host: tap a player to kick them; a faint ✕ says so */
 #netList li.kickable::after { content: "✕"; margin-left: 2.5cqw; opacity: .4; font-size: .85em; } /* over the menus too (#home is 200): the host may be back on the room page */
 /* Online: a player gone quiet (page closed / phone locked 20s+) = their badge softly pulses; at 60s a bot takes their seat (ui.js away players) */
@@ -4547,8 +4548,13 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       let mine = false;
       for (const [id, v] of Object.entries((net && net.votes) || {})) {
         if (!voteNow(v) || v.room !== card.dataset.room) continue;
+        if (net && net.lobby && net.lobby.kick && net.lobby.kick[id]) continue; // kicked: their vote's gone too
         const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(v.name);
         if (id === Net.myId) { b.classList.add('me'); mine = true; }
+        else if (net && net.mode === 'host') { // host: tap someone's badge on a room card = kick them? (not a vote)
+          b.classList.add('kickable');
+          b.onclick = (e) => { e.stopPropagation(); askKick({ id, name: String(v.name || 'Player').slice(0, 12) }); };
+        }
         box.appendChild(b);
       }
       card.classList.toggle('voted', mine);
@@ -4566,7 +4572,8 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // Host: the room with the most votes (a tie = random pick among them); no votes = the room you're in
   function winningRoom() {
     const n = {};
-    for (const v of Object.values(net.votes || {})) if (voteNow(v) && THEMES.includes(v.room)) n[v.room] = (n[v.room] || 0) + 1;
+    const kicked = (net.lobby && net.lobby.kick) || {};
+    for (const [id, v] of Object.entries(net.votes || {})) if (!kicked[id] && voteNow(v) && THEMES.includes(v.room)) n[v.room] = (n[v.room] || 0) + 1;
     const top = Math.max(0, ...Object.values(n));
     const best = Object.keys(n).filter((r) => n[r] === top);
     return best.length ? best[Math.floor(Math.random() * best.length)] : document.documentElement.dataset.theme;
@@ -4697,7 +4704,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     try {
       await Net.ready();
       const m = await Net.get('games/' + s.code + '/meta');
-      const live = m && m.host !== Net.myId && m.players && m.players.some((p) => p.id === Net.myId) && !(m.at && Date.now() - m.at > ROUND_MAX);
+      const live = m && !m.idle && m.host !== Net.myId && m.players && m.players.some((p) => p.id === Net.myId) && !(m.at && Date.now() - m.at > ROUND_MAX);
       setRejoin(live ? s.code : null);
     } catch (e) { setRejoin(null); } // no signal: plain Join
   }
@@ -4710,6 +4717,9 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   async function resumeHost(code, meta) { // back into my own game as its host
     net = { mode: 'host', code, round: meta.round || 0, meta: meta.players && meta.players.length ? meta : null, joins: [], stops: [], lobbyStops: [] };
     hostSave(code);
+    // back in the lobby = the last game is over: mark it, so guests joining the link land on the room page,
+    // not in that old game (2026-12-08 fix). The next Start writes a fresh meta without it.
+    if (meta.round) await Net.put('games/' + code + '/meta/idle', true).catch(() => {});
     await putJoin(); joinBeat();
     listenLobby(code);
     showLobby();
@@ -4775,7 +4785,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     guestSave(code); // for the Rejoin card
     if (pendingVote) castVote(pendingVote); // a room tapped before joining
     const onMeta = (m) => {
-      if (!net || net.mode !== 'guest' || !m) return;
+      if (!net || net.mode !== 'guest' || !m || m.idle) return; // idle = host back in the lobby: wait for Start
       const inIt = m.players && m.players.some((p) => p.id === Net.myId);
       if (m.round > net.round && inIt) startRound(m);
       // a game already going without me (I'm new, or a bot took my seat last game): ask the host to let me in
