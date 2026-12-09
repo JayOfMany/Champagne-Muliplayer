@@ -378,7 +378,7 @@ html.railTex:not([data-deck="ut"])[data-theme="vegas"] {
 /* Phone flashing fix: the menu is solid, so its grain blends only with itself (not with the moving
    table under it), and once it fully covers the table the table stops drawing. Looks the same. */
 #home { isolation: isolate; }
-#table.under > :not(#home):not(#netToast):not(#joinAsk) { visibility: hidden; }
+#table.under > :not(#home):not(#netToast):not(#joinAsk):not(#kickAsk) { visibility: hidden; } /* kickAsk too (2026-12-08 fix: the host kicks from the room page) */
 #home.gone { opacity: 0; pointer-events: none; }
 /* title between two double gold rules, a small diamond at each end (the user's pick: mockup C) */
 #homeTitle { position: absolute; left: 6cqw; right: 6cqw; top: 10cqh; margin: 0; padding: 3.2cqh 0; text-align: center; z-index: 2;
@@ -1879,7 +1879,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   }
 
   async function send(method, path, value) {
-    const r = await fetch(url(path, await ready()), { method, body: value === undefined ? undefined : JSON.stringify(value) });
+    const r = await fetch(url(path, await ready()), { method, body: value === undefined ? undefined : JSON.stringify(value), keepalive: method === 'DELETE' } /* a delete still goes out as the page closes */);
     if (!r.ok) throw new Error('Network error ' + r.status);
     return r.json();
   }
@@ -4752,6 +4752,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   function askCheck() {
     if (!net || net.mode !== 'host' || !net.round || !$('joinAsk').hidden) return;
     if (S && S.phase !== 'over' && !homeOpen) return; // mid-game: wait until it ends
+    if (homeOpen && $('home').dataset.mode === 'host') return; // on the room page: everyone here is dealt in anyway
     const ok = admittedIds();
     net.denied = net.denied || new Set();
     const asker = Object.entries((net.lobby && net.lobby.ask) || {}).find(([id, r]) => typeof r === 'number' && r >= net.round - 1 &&
@@ -4870,6 +4871,8 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   }
   // votes are tagged with the round they're for (0 = before the first game), so old ones don't count
   const voteNow = (v) => v && (v.round || 0) === ((net && net.round) || 0);
+  // ...and only from people actually in the room now (2026-12-08 fix: an old vote from someone long gone showed on a card)
+  const voterHere = (id) => id === Net.myId || !!(net && (net.joins || []).some((j) => j.id === id));
   function drawVotes() {
     if (net && $('home').dataset.mode === 'switch' && net.meta) { // "Switch room": how many have picked
       const humans = activeHumans();
@@ -4881,7 +4884,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       box.innerHTML = '';
       let mine = false;
       for (const [id, v] of Object.entries((net && net.votes) || {})) {
-        if (!voteNow(v) || v.room !== card.dataset.room) continue;
+        if (!voteNow(v) || v.room !== card.dataset.room || !voterHere(id)) continue;
         if (net && net.lobby && net.lobby.kick && net.lobby.kick[id]) continue; // kicked: their vote's gone too
         const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(v.name);
         if (id === Net.myId) { b.classList.add('me'); mine = true; }
@@ -4907,7 +4910,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   function winningRoom() {
     const n = {};
     const kicked = (net.lobby && net.lobby.kick) || {};
-    for (const [id, v] of Object.entries(net.votes || {})) if (!kicked[id] && voteNow(v) && THEMES.includes(v.room)) n[v.room] = (n[v.room] || 0) + 1;
+    for (const [id, v] of Object.entries(net.votes || {})) if (!kicked[id] && voteNow(v) && voterHere(id) && THEMES.includes(v.room)) n[v.room] = (n[v.room] || 0) + 1;
     const top = Math.max(0, ...Object.values(n));
     const best = Object.keys(n).filter((r) => n[r] === top);
     return best.length ? best[Math.floor(Math.random() * best.length)] : document.documentElement.dataset.theme;
@@ -4952,6 +4955,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       net.stops.concat(net.lobbyStops).forEach((f) => f());
       clearInterval(net.beat);
       Net.del('games/' + net.code + '/lobby/joins/' + Net.myId).catch(() => {}); // out of the room's list
+      Net.del('games/' + net.code + '/lobby/vote/' + Net.myId).catch(() => {}); // ...and my room vote with me
     }
     clearInterval(hereTimer);
     $('joinAsk').hidden = true;
@@ -5024,7 +5028,14 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // Host games stay open for good now, so the join list would keep everyone who ever joined. Each phone in
   // the room re-stamps its join every minute (JOIN_BEAT); only joins stamped in the last JOIN_FRESH count as
   // "in" (compared with the newest stamp, so phone clocks don't matter). Leaving removes your join at once.
-  const JOIN_BEAT = 60 * 1000, JOIN_FRESH = 3 * 60 * 1000;
+  // 2026-12-08: 60s/3min → 30s/90s, so someone who closed the app drops off the host's list sooner
+  const JOIN_BEAT = 30 * 1000, JOIN_FRESH = 90 * 1000;
+  // a guest closing the page (not just switching apps) leaves the room's list + votes at once
+  window.addEventListener('pagehide', (e) => {
+    if (e.persisted || !net || net.mode !== 'guest') return;
+    Net.del('games/' + net.code + '/lobby/joins/' + Net.myId).catch(() => {});
+    Net.del('games/' + net.code + '/lobby/vote/' + Net.myId).catch(() => {});
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && net && net.beat) putJoin().catch(() => {}); }); // back on the page: stamp at once
   function joinBeat() { // after the first putJoin
     clearInterval(net.beat);
@@ -5100,7 +5111,9 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // Host: deal a new game to everyone who's joined (bots fill up to 4 seats), in the voted room
   async function hostStartRound() {
     if (!net || net.mode !== 'host') return;
-    const ok = net.round ? admittedIds() : null; // after the first game: only players still in it + people let in
+    // From the room page (the lobby) everyone in the room is dealt in (2026-12-08 fix: someone who joined while the host
+    // was there got nothing). After a game, from the win screen / Switch room: only players still in it + people let in.
+    const ok = net.round && $('home').dataset.mode !== 'host' ? admittedIds() : null;
     const players = net.joins.filter((j) => !ok || ok.has(j.id)).slice(0, Engine.MAX_PLAYERS).map((j) => ({ id: j.id, name: j.name }));
     net.allowed = new Set(); net.denied = new Set(); // fresh for the next game's asks
     $('joinAsk').hidden = true;
@@ -5138,7 +5151,13 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     const onMeta = (m) => {
       if (!net || net.mode !== 'guest' || !m) return;
       net.idle = !!m.idle;
-      if (m.idle) { if (!homeOpen) guestToLobby(); else showLobby(); return; } // host back in the lobby: follow them there, wait for Start
+      if (m.idle) { // host back in the lobby: follow them there, wait for Start
+        // votes are tagged with the round: use the host's (2026-12-08 fix: a guest who joined after some games voted
+        // for 'round 0', so the host never saw it until a game had been played together)
+        if (m.round > net.round) { net.round = m.round; if (pendingVote) castVote(pendingVote); }
+        if (!homeOpen) guestToLobby(); else showLobby();
+        return;
+      }
       const inIt = m.players && m.players.some((p) => p.id === Net.myId);
       if (m.round > net.round && inIt) startRound(m);
       // a game already going without me (I'm new, or a bot took my seat last game): ask the host to let me in
