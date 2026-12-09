@@ -1,12 +1,30 @@
 <!doctype html>
-<html lang="en" data-theme="neon">
+<html lang="en" data-theme="neon" class="railTex slideMenus marquee logoBottom">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="sprites/icon_180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Champagne">
+<meta name="theme-color" content="#5e1b22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Fondamento&family=Monoton&family=Permanent+Marker&family=Berkshire+Swash&family=Amatic+SC:wght@700&display=swap">
+<script>try { var ut = /[?&]deck=ut\b/i.test(location.search) || localStorage.getItem('champaign.deck') === 'ut';
+  (ut ? ['deck_ut_logo_white'] : ['suit_S_large', 'suit_H_large', 'suit_C_large', 'suit_D_large']).forEach(function (n) {
+    var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = 'sprites/' + n + '.png'; document.head.appendChild(l); }); } catch (e) {}</script>
 <title>Champaign</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Limelight&family=Fondamento&family=Monoton&family=Permanent+Marker&family=Berkshire+Swash&family=Amatic+SC:wght@700&display=swap'); /* Amatic: bold only, so every use gets the bold face */
+/* Fonts (Limelight, Fondamento, Monoton, Permanent Marker, Berkshire Swash, Amatic SC bold) are linked in the page's <head>
+   (index.html + build-phone.ps1), not @import-ed here: they start loading sooner (2026-12-08). */
 /* Champaign — portrait phone table (layout from the mockup).
    Everything is sized from the table box: cqw = % of table width, cqh = % of table height. */
+/* Room kept at the top for the phone's status bar / camera (2026-12-08). In full screen (Android tap) the status bar
+   is gone and the corners are clear, but the phone still reports the camera cutout, which pushed the top buttons down. */
+:root { --safeTop: env(safe-area-inset-top, 0px); }
+:root:fullscreen { --safeTop: 0px; }
 :root {
   --table: #314747;   /* same green as the Godot ColorRect */
   --gold: #ffd54a;
@@ -36,6 +54,7 @@ html, body {
   font-family: system-ui, "Segoe UI", sans-serif;
   user-select: none; -webkit-user-select: none;
   touch-action: manipulation;          /* no double-tap zoom */
+  overscroll-behavior: none;           /* no pull-down-to-reload or swipe-to-go-back from scrolling past an edge (2026-12-08) */
   -webkit-touch-callout: none;         /* no long-press image menu */
   -webkit-tap-highlight-color: transparent;
 }
@@ -186,10 +205,11 @@ html[data-theme="vegas"] {
   --floor:
     radial-gradient(ellipse 150% 92% at 50% 50%, #3f6b57 0 54%, #c9a45a 54% 55%, #6a1f26 55% 63%, #4a141a 63% 64%, transparent 64%),
     repeating-linear-gradient(45deg, #141018 0 14px, #1c1520 14px 28px);
+  /* smooth fall-off, no rings (2026-12-08, same blend as the Andy Edition; was 3 hard bands at 45/70/99%) */
   --shade:
-    radial-gradient(ellipse 95% 52% at 50% 50%, transparent 0 calc(100% - var(--ts) * 4 / 3), rgba(0,8,4,.18) calc(100% + var(--ts) * 4 / 3) calc(115% - var(--ts) * 4 / 3), rgba(0,8,4,.34) calc(115% + var(--ts) * 4 / 3)),
+    radial-gradient(ellipse 95% 52% at 50% 50%, transparent 0 80%, rgba(0,8,4,.2) 100%, rgba(0,8,4,.36) 120%),
     linear-gradient(rgba(70,50,15,.07), rgba(70,50,15,.07));
-  --light: radial-gradient(ellipse 95% 52% at 50% 50%, rgba(255,225,150,.15) 0 calc(45% - var(--ts)), rgba(255,225,150,.08) calc(45% + var(--ts)) calc(70% - var(--ts)), rgba(255,225,150,.035) calc(70% + var(--ts)) calc(99% - var(--ts) * 2 / 3), transparent calc(99% + var(--ts) * 2 / 3));
+  --light: radial-gradient(ellipse 110% 62% at 50% 50%, rgba(255,225,150,.15) 0%, rgba(255,225,150,.1) 30%, rgba(255,225,150,.05) 60%, rgba(255,225,150,.015) 85%, transparent 100%);
   --flicker: none;
   --grain: var(--feltGrain); --grainOp: .4;
   --cardEdge: rgba(5,25,15,.28); --cardTint: rgba(255,225,160,.09); --cardDim: rgba(40,45,40,.18);
@@ -331,23 +351,34 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
    Casino look for every menu: green felt, oxblood rail, champagne-gold lines, Limelight gold
    title, cream cards. Only transform + opacity animate, with no overshoot (no bounce). */
 #home { position: absolute; inset: 0; z-index: 200; overflow: hidden; color: #2a1a12;
-  background:
-    radial-gradient(ellipse 90% 55% at 50% 38%, rgba(255,225,150,.16), rgba(255,225,150,.06) 60%, transparent 85%),
-    radial-gradient(ellipse 130% 95% at 50% 45%, #3f6b57 0 55%, #2f5444 100%);
-  box-shadow: inset 0 0 0 2.4cqw #5e1b22, inset 0 0 0 2.9cqw #c9a45a; /* padded rail + brass trim */
+  background: #5e1b22; /* the padded rail (2026-12-08: the rail is #home itself, the felt is ::before, so rails can have textures) */
   transition: opacity .45s ease .35s; }
-/* the rounded double gold line; the rail fills everything outside it, so no green shows in the corners */
-#home::before { content: ""; position: absolute; inset: 3.4cqw; border-radius: 4.2cqw; pointer-events: none;
-  border: 1px solid rgba(201,164,90,.45);
-  box-shadow: 0 0 0 2cqw #5e1b22, 0 0 0 calc(2cqw + 1.5px) rgba(201,164,90,.8), 0 0 0 60cqw #5e1b22; /* rail with a gold line round it */
-  outline: 2.5px solid rgba(201,164,90,.8); outline-offset: calc(-1.2cqw - 2.5px); }
+/* the felt: drawn inside ::before's padding (content-box keeps the round corners); the padding band is rail,
+   its border is the gold line round the rail, the outline is the gold line inside the felt. */
+#home::before { content: ""; position: absolute; inset: calc(1.4cqw - 1.5px); padding: 2cqw; pointer-events: none;
+  border: 1.5px solid rgba(201,164,90,.8); border-radius: calc(6.2cqw + 1.5px);
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 38%, rgba(var(--feltLightRGB, 255,225,150), .16), rgba(var(--feltLightRGB, 255,225,150), .06) 60%, transparent 85%) content-box,
+    radial-gradient(ellipse 130% 95% at 50% 45%, #3f6b57 0 55%, #2f5444 100%) content-box;
+  outline: 2.5px solid rgba(201,164,90,.8); outline-offset: calc(-3.2cqw - 4px); }
+/* ---- Darker grain on the red menu rail (2026-12-08; html.railTex is now always on, set in index.html + build-phone.ps1).
+   Shadow/depth test (rail cushion, sunken felt, thick cards) tried + dropped: user sees the menus as cards, shadows read reversed. */
+html.railTex { --railGrain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .75 0 0 0 -.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 200px 200px; } /* same fine grain as the felt, dark specks only, softer (v1 fibres + blotches: 'way too clumpy and dark'; v2 a bit strong) */
+html.railTex #home { background: var(--railGrain), #5e1b22; }
+/* normal Casino table rail too (Andy's table has its own dots): rail band = grain on oxblood; the carpet past the rail goes plain dark */
+html.railTex:not([data-deck="ut"])[data-theme="vegas"] {
+  --floor:
+    radial-gradient(ellipse 150% 92% at 50% 50%, #3f6b57 0 54%, #c9a45a 54% 55%, transparent 55%),
+    radial-gradient(ellipse 150% 92% at 50% 50%, transparent 0 63%, #4a141a 63% 64%, #141018 64%),
+    var(--railGrain),
+    #6a1f26; }
 #home::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background-image: var(--feltGrain); background-size: 200px 200px; mix-blend-mode: overlay; opacity: .4; }
 #home[hidden] { display: none; }
 /* Phone flashing fix: the menu is solid, so its grain blends only with itself (not with the moving
    table under it), and once it fully covers the table the table stops drawing. Looks the same. */
 #home { isolation: isolate; }
-#table.under > :not(#home):not(#netToast) { visibility: hidden; }
+#table.under > :not(#home):not(#netToast):not(#joinAsk) { visibility: hidden; }
 #home.gone { opacity: 0; pointer-events: none; }
 /* title between two double gold rules, a small diamond at each end (the user's pick: mockup C) */
 #homeTitle { position: absolute; left: 6cqw; right: 6cqw; top: 10cqh; margin: 0; padding: 3.2cqh 0; text-align: center; z-index: 2;
@@ -363,7 +394,7 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 .page { position: absolute; left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 #pgMain { top: 37cqh; gap: 2.6cqh; }
 #pgRooms { top: calc(4cqh + 1.2cqw); bottom: 0; gap: 1.2cqh; } /* solo: "Pick a room" sits level with ‹ Back */
-#home:is([data-page="host"], [data-page="join"]) #pgRooms { top: calc(4cqh + 10cqw); }
+#home:is([data-page="host"], [data-page="join"]) #pgRooms { top: calc(4cqh + 12.8cqw); } /* the online card starts where the solo header line sits, one gap under the round ‹ Back (was 10cqw: touched it) */
 #home[data-page="switch"] #pgRooms { top: calc(4cqh + 9cqw); } /* the long "Everyone pick a room · 1/2" goes under ‹ Back, not over it */ /* online card goes just under ‹ Back */
 #home[data-mode="main"] #pgMain, #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms { pointer-events: auto; }
 /* every card waits below the screen; the showing page's cards glide up one after another */
@@ -382,13 +413,22 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 /* solo: a header row — ‹ Back on the left, "Pick a room" on the right of the same line, same size,
    a gold rule under both (like the title's rules), then the rooms */
 #home[data-page="solo"] #pgRooms { top: calc(4cqh + 2.2cqw); } /* = ‹ Back's text line (its top + padding) */
-#home[data-page="solo"] #pickText { margin: 0 0 2.4cqh; font-size: 5.4cqw; width: 88cqw; text-align: right; padding-right: 2cqw; box-sizing: border-box; /* 2cqw = ‹ Back's own side padding, mirrored */
+#home[data-page="solo"] #pickText { margin: 0 0 2.4cqh; font-size: 8cqw; width: 88cqw; text-align: center; box-sizing: border-box; /* 2026-12-08: bigger + centred, the header's main focus (was 5.4cqw, right-aligned) */
   padding-bottom: 2.6cqw; border-bottom: 1.5px solid #c9a45a; }
-#homeBack { position: absolute; left: 6cqw; top: calc(4cqh + 1.2cqw); z-index: 3; border: 0; background: none; padding: 1cqw 2cqw; cursor: pointer;
-  font: 400 5.4cqw/1 var(--vegas); color: var(--gold); pointer-events: none;
-  text-shadow: 0 .4cqw 0 rgba(40,10,10,.5); /* same drop shadow as "Pick a room" */
+/* ‹ Back = a circle with an arrow (2026-12-08), the name badges' size, lined up with the middle of "Pick a room";
+   the words stay in the button for screen readers (font-size 0) */
+/* squared off in its corner (2026-12-08): the same gap to the felt's inner gold line above, the one on the left
+   and the line under "Pick a room". Inner line inner edge = 4.6cqw + 5px from the screen edge; the solo header line
+   sits at 4cqh + 12.8cqw (#pgRooms top 4cqh + 2.2cqw, then 8cqw text + 2.6cqw padding) -> gap = (4cqh - .3cqw - 5px) / 2 */
+#homeBack { --gap: calc((4cqh - .3cqw - 5px) / 2);
+  position: absolute; left: calc(4.6cqw + 5px + var(--gap)); top: calc(4.6cqw + 5px + var(--gap)); z-index: 3; background: none; cursor: pointer;
+  width: 8.5cqw; height: 8.5cqw; padding: 0; border: 2px solid var(--gold); border-radius: 50%; box-sizing: border-box;
+  font-size: 0; color: var(--gold); pointer-events: none;
+  filter: drop-shadow(0 .4cqw 0 rgba(40,10,10,.5)); /* same drop shadow as "Pick a room" */
   --i: .5; transform: translateY(115cqh); /* waits below the screen and glides in with "Pick a room" (same timing as .pick) */
   transition: transform .4s cubic-bezier(.55,0,.85,.35) calc(var(--i) * .03s); }
+#homeBack::before { content: ""; position: absolute; left: 53%; top: 50%; width: 2.2cqw; height: 2.2cqw;
+  border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translate(-50%, -50%) rotate(45deg); }
 #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #homeBack {
   pointer-events: auto; transform: none; transition: transform .65s cubic-bezier(.2,.7,.25,1) calc(.3s + var(--i) * .07s); }
 /* the online card: name, code / join, who's in, start */
@@ -407,8 +447,8 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
   border: 0; background: #c9a45a; color: #3a0f14; box-shadow: 0 .7cqw 0 rgba(60,25,10,.45); }
 .goldBtn:active { translate: 0 .4cqw; box-shadow: 0 .3cqw 0 rgba(60,25,10,.45); }
 .goldBtn[hidden] { display: none; }
-.goRow { display: flex; justify-content: center; gap: 2.5cqw; }
-#netGoBtn, #netShareBtn { margin-top: 2cqw; padding: 2cqw 5cqw; font-size: 5cqw; white-space: nowrap; }
+.goRow { display: flex; flex-direction: column-reverse; gap: 2.5cqw; margin-top: 1cqw; } /* stacked, Start on top (2026-12-08): side by side they stuck out of the card */
+#netGoBtn, #netShareBtn { margin: 0; padding: 2cqw 5cqw; font-size: 5cqw; white-space: nowrap; }
 #netShareBtn { background: #f3efe6; box-shadow: inset 0 0 0 1.5px #c9a45a, 0 .7cqw 0 rgba(60,25,10,.45); }
 #netGoBtn[hidden], #netShareBtn[hidden] { display: none; }
 #netStatus { margin-top: 1.8cqw; color: #4a3326; }
@@ -466,14 +506,14 @@ html.noOutline { --outline: 0 0 0 0 transparent; } /* cards with only their drop
 /* ---- EMOTES (ui.js EMOTES): face button top right, picker column under it, bubbles pop up toward each seat */
 /* 2026-12-07: the emotes are coloured die-cut STICKERS (white border + shadow baked into the PNGs), so no bubbles */
 /* emote button = a "!" in the room's glow colour, mirroring the menu button (top left) at the bottom left */
-#emoteBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); bottom: calc(1.6cqw + env(safe-area-inset-bottom, 0px));
+#emoteBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); bottom: calc((var(--railShow, 12.5cqw) - 8.5cqw) / 2); /* centred on my face-down cards (2026-12-08) */
   z-index: 65; /* under the room lights (70) like the menu button */ width: 8.5cqw; height: 8.5cqw; padding: 0; border: none; border-radius: 50%; cursor: pointer;
   background: none; }
 /* "!" in the menu button's style: plain glow-coloured line + dot, a bit thicker than the menu's 2.5px lines */
 #emoteBtn::before, #emoteBtn::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); background: var(--glow); border-radius: 2px; }
 #emoteBtn::before { top: 22%; width: 4px; height: 3.4cqw; }
 #emoteBtn::after { bottom: 20%; width: 4px; height: 4px; border-radius: 50%; }
-html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); bottom: calc(.7cqw + env(safe-area-inset-bottom, 0px)); }
+html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); }
 .emoteOpt img, .emoteBubble .face { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 /* her doodle marks around a played sticker: when it smacks the table they splash out off it.
    Tunables (test build: the ⚙ panel sets these on <html>):
@@ -509,7 +549,7 @@ html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 
   23%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
 }
-#menuBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); top: calc(1.6cqw + env(safe-area-inset-top, 0px)); /* mirrors the top player's badge */
+#menuBtn { position: absolute; left: max(1.1cqw, env(safe-area-inset-left, 0px)); top: calc((var(--railShow, 12.5cqw) - 8.5cqw) / 2); /* centred on the top player's face-down cards (they show 12.5cqw from the edge; 2026-12-08, was 1.6cqw + the status bar gap) */
   z-index: 65; width: 8.5cqw; height: 8.5cqw; padding: 0; border-radius: 50%; cursor: pointer; /* = the name badges' size */
   /* z 65: under the room light layers (70), like the name badges, so the room's light falls on it too */
   border: none; background: /* just the 3 lines: no circle, no dark fill */
@@ -517,18 +557,38 @@ html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 
     linear-gradient(var(--glow), var(--glow)) 50% 50% / 5cqw 2.5px no-repeat,
     linear-gradient(var(--glow), var(--glow)) 50% 70% / 5cqw 2.5px no-repeat; }
 /* Casino only: its curved gold rail line sits further out, so the button tucks a touch further into the corner to sit centred inside it */
-html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); top: calc(.7cqw + env(safe-area-inset-top, 0px)); }
+html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); }
 /* "Leave this game?" (online only), in the room's colours like the Ready button */
-#leaveAsk { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
+:is(#leaveAsk, #joinAsk) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
   padding: 5cqw; border-radius: 4cqw; text-align: center; background: rgba(0,0,0,.82); border: 2px solid var(--glow); color: var(--glow); }
-#leaveAsk[hidden] { display: none; }
-#leaveAsk p { margin: 0 0 4cqw; font: 400 6cqw/1.2 var(--vegas); }
-#leaveAsk small { font: 3.6cqw/1.3 system-ui, sans-serif; opacity: .8; }
-#leaveAsk .textBtn { font-size: 5cqw; margin: 2.5cqw 2cqw; /* room all round: Club's wide font stacks them (2026-12-07) */ background: transparent; color: var(--glow); border-color: var(--glow); }
-#leaveGo.textBtn { background: var(--glow); color: #000; }
-#netToast { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 160;
+:is(#leaveAsk, #joinAsk)[hidden] { display: none; }
+:is(#leaveAsk, #joinAsk) p { margin: 0 0 4cqw; font: 400 6cqw/1.2 var(--vegas); }
+:is(#leaveAsk, #joinAsk) small { font: 3.6cqw/1.3 system-ui, sans-serif; opacity: .8; }
+:is(#leaveAsk, #joinAsk) .textBtn { font-size: 5cqw; margin: 2.5cqw 2cqw; /* room all round: Club's wide font stacks them (2026-12-07) */ background: transparent; color: var(--glow); border-color: var(--glow); }
+#leaveGo.textBtn, #joinYes.textBtn { background: var(--glow); color: #000; }
+#joinYes.textBtn[hidden] { display: none; }
+/* the ☰ menu: 3 stacked buttons, the leaving note under them (2026-12-08) */
+#leaveAsk .textBtn { display: block; width: 100%; margin: 0 0 3cqw; }
+#leaveAsk small { display: block; margin-top: 1cqw; }
+/* feedback box: same look; sits high so the phone keyboard doesn't cover it */
+#fbBox { position: absolute; left: 50%; top: 14cqw; transform: translateX(-50%); z-index: 170; width: 80cqw; box-sizing: border-box;
+  padding: 5cqw; border-radius: 4cqw; text-align: center; background: rgba(0,0,0,.88); border: 2px solid var(--glow); color: var(--glow); }
+#fbBox[hidden] { display: none; }
+#fbBox p { margin: 0 0 3cqw; font: 400 6cqw/1.2 var(--vegas); }
+#fbBox .textBtn { font-size: 4.6cqw; margin: 1.5cqw; background: transparent; color: var(--glow); border-color: var(--glow); }
+#fbBox .fbKind .textBtn { opacity: .55; }
+#fbBox .fbKind .textBtn.on, #fbSend.textBtn { opacity: 1; background: var(--glow); color: #000; }
+#fbSend.textBtn:disabled { opacity: .5; }
+#fbText { display: block; width: 100%; box-sizing: border-box; margin: 3cqw 0; padding: 2.5cqw; resize: none;
+  font: 4cqw/1.35 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.08); border: 1px solid var(--glow); border-radius: 2cqw; }
+#joinAsk { z-index: 210; } /* over the menus too (#home is 200): the host may be back on the room page */
+/* Online: a player gone quiet (page closed / phone locked 20s+) = their badge softly pulses; at 60s a bot takes their seat (ui.js away players) */
+:is(.rail.away .badge, .ringTok.away) { animation: awayPulse 1.6s ease-in-out infinite; }
+@keyframes awayPulse { 50% { opacity: .25; } }
+#netToast { position: absolute; left: 50%; top: calc(12px + var(--safeTop)); transform: translateX(-50%); z-index: 160;
   padding: 5px 14px; border-radius: 999px; background: rgba(0,0,0,.75); color: var(--glow); border: 1.5px solid var(--glow);
-  font: 13px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+  font: 13px/1.35 system-ui, sans-serif; pointer-events: none;
+  width: max-content; max-width: 78cqw; text-align: center; border-radius: 14px; } /* long notes wrap (one line still looks like a pill) */
 #netToast[hidden] { display: none; }
 
 /* ------------------------------------------------------------------ Cards */
@@ -571,7 +631,11 @@ html[data-deck] .shadowHand .card.back { background: var(--handShadow); } /* kee
 /* Tight outline glows (not big blurs) so a fanned hand doesn't melt together */
 /* Hard-edged outlines (no blur) so a fanned hand doesn't melt together */
 /* Prompts use the theme's --glow: same colour family as the rim light, but solid and bright */
-.card.playable  { cursor: pointer; box-shadow: 0 0 0 2.5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
+.card.playable  { cursor: pointer; box-shadow: 0 0 0 4px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35); } /* bolder on your turn (was 2.5px; user, 2026-12-08) */
+/* still your turn after 5s (ui.js turnNudge): the outline flashes like the pick-up circle */
+#table.turnWait .card.playable:not(.dragging) { animation: playNudge 1s ease-in-out infinite; }
+/* the card's shadow stays 2nd in the list (same slot as .card.playable) so it doesn't morph into the faint ring = no pulsing shadow (2026-12-08) */
+@keyframes playNudge { 50% { box-shadow: 0 0 0 5px var(--glow), var(--sh, -2px 3px) 0 rgba(0,0,0,.35), 0 0 0 10px rgba(var(--glowRGB),.3); } }
 .card.selected  { cursor: pointer; box-shadow: 0 0 0 3px #fff, var(--sh, -2px 3px) 0 rgba(0,0,0,.35); }
 /* Slip-in match (a match you haven't played yet): a sheen flashes across it */
 @keyframes sheen { 0% { background-position: 160% 0; } 45%, 100% { background-position: -60% 0; } }
@@ -589,7 +653,7 @@ html[data-deck] .shadowHand .card.back { background: var(--handShadow); } /* kee
 .card.swipeable { touch-action: none; }
 /* held card lifts off the table: a touch bigger, shadow falls further away */
 .card.dragging  { z-index: 60; transition: none; scale: 1.08;
-                  box-shadow: var(--outline), -7px 12px 0 rgba(0,0,0,.28); }
+                  box-shadow: var(--outline), calc(12px * sin(var(--rot, 0deg))) calc(12px * cos(var(--rot, 0deg))) 0 rgba(0,0,0,.28); } /* straight down the screen like every other card, just further (was -7px 12px, left over; 2026-12-08) */
 .card.ghost     { position: absolute; z-index: 65; pointer-events: none; } /* in #table, under the room light (70) */
 
 /* ------------------------------------------------------------ Edge seats
@@ -847,6 +911,165 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
 @keyframes roomDots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 @keyframes roomLoadIn { from { opacity: 0; } }
 
+/* ================================================================ THE ANDY EDITION (2026-12-08)
+   UT deck phones only (?deck=ut). Other players in the same game see the normal look.
+   Casino: oxblood rail -> burnt orange with tiny dark dots, gold -> white, smooth white light (no rings),
+   faint white longhorn in the middle circle. Menus: same swap (oxblood -> burnt orange, gold -> white).
+   "The Andy Edition" tag bursts in under the title (ui.js DECKS ut.tag). */
+html[data-deck="ut"][data-theme="vegas"] {
+  --floor:
+    radial-gradient(ellipse 150% 92% at 50% 50%, #3f6b57 0 54%, #f4f1ea 54% 55%, transparent 55%),
+    radial-gradient(ellipse 150% 92% at 50% 50%, transparent 0 63%, #5a2600 63% 64%, #141018 64%),
+    radial-gradient(circle, rgba(30,10,0,.3) 0 1.1px, transparent 1.5px) 0 0 / 6px 6px,
+    radial-gradient(circle, rgba(30,10,0,.3) 0 1.1px, transparent 1.5px) 3px 3px / 6px 6px,
+    #9a4400;
+  --light: radial-gradient(ellipse 110% 62% at 50% 50%, rgba(255,255,255,.15) 0%, rgba(255,255,255,.1) 30%, rgba(255,255,255,.05) 60%, rgba(255,255,255,.015) 85%, transparent 100%);
+  --shade: radial-gradient(ellipse 95% 52% at 50% 50%, transparent 0 80%, rgba(0,8,4,.2) 100%, rgba(0,8,4,.36) 120%);
+  --cardTint: rgba(255,255,255,.05); --rimTop: rgba(255,255,255,.5);
+  --glow: #ffffff; --glowRGB: 255,255,255; --acc: 255,255,255; --gold: #ffffff;
+}
+html[data-deck="ut"][data-theme="vegas"] #lines { --lg: rgba(255,255,255,.6); --lg2: rgba(255,255,255,.3); }
+html[data-deck="ut"][data-theme="vegas"] :is(.ringTok, .rail .badge) { --tokInk: rgba(255,255,255,.65); }
+html[data-deck="ut"][data-theme="vegas"] #lines .lnPile::before { content: ''; position: absolute; inset: 17% 14% 11%;
+  background: url(sprites/deck_ut_logo_white.png) center / contain no-repeat; opacity: .16; }
+/* menus */
+html[data-deck="ut"] #home { --gold: #ffffff; --feltLightRGB: 255,255,255;   /* rail: the table's tiny dots on burnt orange */
+  background:
+    radial-gradient(circle, rgba(30,10,0,.3) 0 1.1px, transparent 1.5px) 0 0 / 6px 6px,
+    radial-gradient(circle, rgba(30,10,0,.3) 0 1.1px, transparent 1.5px) 3px 3px / 6px 6px,
+    #9a4400; }
+html[data-deck="ut"] #home::before { border-color: rgba(255,255,255,.8); outline-color: rgba(255,255,255,.8); }
+html[data-deck="ut"] #homeTitle { border-color: #f4f1ea; text-shadow: 0 .6cqw 0 rgba(60,25,0,.55);
+  box-shadow: inset 0 1.2cqw 0 -1cqw rgba(255,255,255,.6), inset 0 -1.2cqw 0 -1cqw rgba(255,255,255,.6); }
+html[data-deck="ut"] #homeTitle::before, html[data-deck="ut"] #homeTitle::after { color: #f4f1ea; }
+html[data-deck="ut"] .hcard::before { border-color: #BF5700; }
+html[data-deck="ut"] :is(#pgMain .hcard, .nameRow span, #netStatus b) { color: #BF5700; }
+html[data-deck="ut"] .pick { text-shadow: 0 .4cqw 0 rgba(60,25,0,.5); }
+html[data-deck="ut"] #homeBack { filter: drop-shadow(0 .4cqw 0 rgba(60,25,0,.5)); }
+html[data-deck="ut"] #home[data-page="solo"] #pickText { border-bottom-color: #f4f1ea; }
+html[data-deck="ut"] #home input { background: rgba(191,87,0,.1); border-bottom-color: #BF5700; }
+html[data-deck="ut"] .goldBtn { background: #BF5700; color: #fff; }
+html[data-deck="ut"] #netShareBtn { background: #f3efe6; color: #BF5700; box-shadow: inset 0 0 0 1.5px #BF5700, 0 .7cqw 0 rgba(60,25,10,.45); }
+html[data-deck="ut"] .vbadge { background: #BF5700; color: #fff; border-color: #fff; }
+html[data-deck="ut"] .vbadge.me { background: #fff; color: #BF5700; }
+html[data-deck="ut"] .rcard::before { border-color: rgba(255,255,255,.85); }
+html[data-deck="ut"] .rcard::after { border-color: rgba(255,255,255,.5); }
+html[data-deck="ut"] .rcard[data-room="vegas"] { --acc: 255,255,255; background-image: url(sprites/room_vegas_ut.jpg); } /* Andy's own Casino picture: orange rail, white trim, longhorn deck */
+html[data-deck="ut"] .rcard.voted::before { border-color: #fff; box-shadow: 0 0 2.5cqw rgba(255,255,255,.6), inset 0 0 2.5cqw rgba(255,255,255,.35); }
+/* the tag: a burnt orange stamp that bursts in under the title */
+#edition { position: absolute; left: 50%; top: calc(100% + 2.2cqh); white-space: nowrap; pointer-events: none;
+  font: 400 4.6cqw/1 var(--vegas); letter-spacing: .04em; color: #fff; text-shadow: none;
+  background: #5e1b22; padding: 1.6cqw 4cqw 1.8cqw; border-radius: .6cqw; /* normal: "1–4 Players" on oxblood, gold trim */
+  box-shadow: inset 0 0 0 .7cqw #5e1b22, inset 0 0 0 calc(.7cqw + 1.5px) #c9a45a, 0 .8cqw 0 rgba(0,0,0,.4);
+  transform: translateX(-50%); animation: editionPlop .6s linear .9s both; } /* straight, no tilt: kept professional (user, 2026-12-08) */
+/* Andy: burnt orange, a touch darker than #BF5700 so it isn't brighter than the dotted sign above it (2026-12-08) */
+html[data-deck="ut"] #edition { background: #a64b00;
+  box-shadow: inset 0 0 0 .7cqw #a64b00, inset 0 0 0 calc(.7cqw + 1.5px) rgba(255,255,255,.85), 0 .8cqw 0 rgba(40,15,0,.45); }
+/* Page load: menu contents stay hidden until their fonts + pictures are in (ui.js menuWait, max 3s), so nothing pops in late */
+html.menuWait #home :is(#homeTitle, #pgMain, #pgRooms, #homeBack) { visibility: hidden; }
+html.menuWait #edition { animation: none; }
+/* same drop as the emote stickers (emotePlop's first 0.6s): fades in big, shrinks fast, one small bounce, stays */
+@keyframes editionPlop {
+  0% { opacity: 0; transform: translateX(-50%) scale(1.5); animation-timing-function: cubic-bezier(.55,0,1,.45); }
+  17% { opacity: 1; }
+  48% { transform: translateX(-50%) scale(1); animation-timing-function: ease-out; }
+  74% { transform: translateX(-50%) scale(1.14); animation-timing-function: ease-in; }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); } }
+
+/* =====================================================================
+   MENU LOOKS, baked in 2026-12-08 from the test link's ◐ panel (all 4 were liked + phone-tested).
+   Switched on for good by classes on <html> (index.html + build-phone.ps1): railTex, slideMenus, marquee, logoBottom.
+   The sliding felt cards (#feltClip > #slideA / #slideB) are built by ui.js "Sliding menus". */
+
+/* ---- Marquee title: "Champagne" on an oxblood sign with a gold double trim. Andy: burnt orange dotted sign, white trim + letters. */
+html.marquee #homeTitle { top: 8.5cqh; color: #fff; left: 0; right: 0; margin: 0 auto; width: fit-content; padding: 3cqw 5cqw 3.4cqw; font-size: 10.5cqw;
+  border: 0; border-radius: 2cqw; background: #5e1b22; text-shadow: 0 .5cqw 0 rgba(0,0,0,.5);
+  box-shadow: 0 0 0 2px #c9a45a, 0 0 0 4.5px #5e1b22, 0 0 0 6px #c9a45a, 0 1.2cqw 0 6px rgba(0,0,0,.4); }
+html.marquee #homeTitle::before, html.marquee #homeTitle::after { display: none; }
+html.marquee[data-deck="ut"] #homeTitle { color: #fff; text-shadow: 0 .5cqw 0 rgba(40,15,0,.5);
+  background: radial-gradient(circle, rgba(30,10,0,.3) 0 1.1px, transparent 1.5px) 0 0 / 6px 6px,
+              radial-gradient(circle, rgba(30,10,0,.3) 0 1.1px, transparent 1.5px) 3px 3px / 6px 6px, #9a4400;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px #9a4400, 0 0 0 6px #fff, 0 1.2cqw 0 6px rgba(0,0,0,.4); }
+html.marquee #edition { top: calc(100% + 3.2cqh); }
+/* page load (2026-12-08): the title card drops in like the edition box (same plop), right before it; then the
+   3 main buttons glide up from below one after another, like the room cards. Uses scale/translate (not transform,
+   which the sliding menus lock) and fills backwards only, so the button press dip still works afterwards. */
+html.marquee #homeTitle { animation: titlePlop .6s linear .3s backwards; }
+html.slideMenus #pgMain > .hcard { animation: btnRise .65s cubic-bezier(.2,.7,.25,1) calc(1.3s + var(--i, 0) * .07s) backwards; }
+html.menuWait :is(#homeTitle, #pgMain > .hcard) { animation: none !important; }
+@keyframes titlePlop {
+  0% { filter: opacity(0); scale: 1.5; animation-timing-function: cubic-bezier(.55,0,1,.45); } /* fade via filter: the title's opacity is locked with !important */
+  17% { filter: opacity(1); }
+  48% { scale: 1; animation-timing-function: ease-out; }
+  74% { scale: 1.14; animation-timing-function: ease-in; }
+  100% { filter: opacity(1); scale: 1; } }
+@keyframes btnRise { from { translate: 0 115cqh; } to { translate: 0 0; } }
+
+/* ---- Sliding menus: the whole green felt + its menu is a card that slides off left, the next comes in from the right;
+   the red rail + its outer gold ring stay put. Two slides: A = title + main buttons, B = room page + Back. */
+#feltClip { display: contents; }
+html.slideMenus #feltClip { display: block; position: absolute; inset: 0; z-index: 1;
+  --lineC: rgba(201,164,90,.8); --lineC2: rgba(201,164,90,.45); }
+html.slideMenus[data-deck="ut"] #feltClip { --lineC: rgba(255,255,255,.8); --lineC2: rgba(255,255,255,.45); }
+.slide { display: contents; }
+/* each slide = the whole screen; its green felt is a card (::before, with its own gold lines + grain),
+   so the green and everything on it slide off together, over the red rail */
+html.slideMenus .slide { display: block; position: absolute; inset: 0; isolation: isolate;
+  transition: transform .55s cubic-bezier(.3,.7,.25,1); transform-origin: 50% 135%; will-change: transform; } /* tilts out/in round a point below the screen, like a card pulled from a fanned hand */
+html.slideMenus .slide::before { content: ""; position: absolute; inset: 3.4cqw; border-radius: 4.2cqw; pointer-events: none;
+  background:
+    var(--feltLogo, linear-gradient(transparent, transparent)),
+    radial-gradient(ellipse 90% 55% at 50% 38%, rgba(var(--feltLightRGB, 255,225,150), .16), rgba(var(--feltLightRGB, 255,225,150), .06) 60%, transparent 85%),
+    radial-gradient(ellipse 130% 95% at 50% 45%, #3f6b57 0 55%, #2f5444 100%);
+  border: 1px solid var(--lineC2); outline: 2.5px solid var(--lineC); outline-offset: calc(-1.2cqw - 2.5px);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+/* the felt's grain (2026-12-08: moved here from ::before) sits OVER anything at z-index 0/auto on the slide, so those look
+   printed into the felt: the logo, #feltDeco (divider, suits, side lines), "Pick a room" and Back. Cards (z-index 1+) stay on top. */
+html.slideMenus .slide::after { content: ""; position: absolute; inset: 3.4cqw; border-radius: 4.2cqw; pointer-events: none; z-index: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .9 0 0 0 -.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 200px 200px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .7 0 0 0 -.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 200px 200px; }
+/* room page: "Pick a room" + Back printed into the felt (flat, no drop shadow, under the grain); the cards stay above it */
+html.slideMenus #pgRooms { z-index: auto; }
+html.slideMenus #pgRooms .hcard { z-index: 1; }
+html.slideMenus #pickText { text-shadow: none; }
+html.slideMenus #homeBack { z-index: 0; filter: none; }
+/* title screen decor, printed into the felt (2026-12-08 mock): a double line with a small diamond halfway between the
+   edition box and the first button; at the bottom, halfway between the last button and the felt's edge: the 4 suits
+   (normal) or the Andy logo (felt picture), with a short double line out to each side */
+#feltDeco { position: absolute; inset: 0; pointer-events: none; } /* shows WITH the felt, not after it (the pictures are preloaded in <head>) */
+#feltDiv { position: absolute; left: 16cqw; right: 16cqw; height: 6px;
+  top: calc((8.5cqh + 3.2cqh + 24.9cqw + 37cqh) / 2); /* edition bottom = title top + its 16.9cqw + gap + 8cqw box; first button = 37cqh */
+  background: linear-gradient(to right, var(--lineC) calc(50% - 7px), transparent 0 calc(50% + 7px), var(--lineC) 0) 0 0 / 100% 1px no-repeat,
+              linear-gradient(to right, var(--lineC2) calc(50% - 7px), transparent 0 calc(50% + 7px), var(--lineC2) 0) 50% 4px / 92% 1px no-repeat; }
+#feltDiv::after { content: ""; position: absolute; left: 50%; top: -4px; width: 7px; height: 7px; border: 1px solid var(--lineC);
+  transform: translateX(-50%) rotate(45deg); }
+#feltRow { position: absolute; left: 0; right: 0; height: 8cqw; display: flex; justify-content: center; align-items: center;
+  top: calc(81.2cqh + 1.1cqw + (18.8cqh - 5.7cqw - 5px) / 2 - 4cqw); /* same middle as the Andy logo */
+  --half: 27.5cqw; --len: 11cqw; }
+html[data-deck="ut"] #feltRow { --half: 15cqw; --len: 14cqw; }
+#feltRow i { width: 8cqw; height: 8cqw; margin: 0 2.2cqw; background: rgba(201,164,90,.9);
+  -webkit-mask: var(--s) center / contain no-repeat; mask: var(--s) center / contain no-repeat; }
+html[data-deck="ut"] #feltRow i { display: none; } /* Andy: the logo is in the felt picture instead */
+#feltRow::before, #feltRow::after { content: ""; position: absolute; top: calc(50% - 3px); width: var(--len); height: 6px; }
+#feltRow::before { right: calc(50% + var(--half));
+  background: linear-gradient(var(--lineC), var(--lineC)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--lineC2), var(--lineC2)) 100% 4px / 82% 1px no-repeat; }
+#feltRow::after { left: calc(50% + var(--half));
+  background: linear-gradient(var(--lineC), var(--lineC)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--lineC2), var(--lineC2)) 0 4px / 82% 1px no-repeat; }
+/* Andy logo low on the felt, printed INTO the felt card (under the grain, like the lines); shows with the felt (preloaded in <head>) */
+html.slideMenus.logoBottom[data-deck="ut"] #slideA { --feltLogo: url(sprites/deck_ut_logo_white.png) 50% calc(81.2cqh + 1.1cqw + (18.8cqh - 5.7cqw - 5px) / 2 - 6.1cqw - 3.4cqw) / 24cqw 12.2cqw no-repeat; }
+html.slideMenus #home::before { background: none; outline: none; }
+html.slideMenus #slideA { transform: translateX(-108%) rotate(-14deg); }
+html.slideMenus #home:is([data-mode="main"], [data-mode="start"]) #slideA { transform: none; }
+html.slideMenus #slideB { transform: none; }
+html.slideMenus #home:is([data-mode="main"], [data-mode="start"]) #slideB { transform: translateX(108%) rotate(14deg); }
+/* closing into a game (#home.gone, mode 'start'): stay on the room page while the menu fades, don't swing back to the title */
+html.slideMenus #home.gone[data-mode] #slideA { transform: translateX(-108%) rotate(-14deg); }
+html.slideMenus #home.gone[data-mode] #slideB { transform: none; }
+html.slideMenus #home :is(#pgMain > .hcard, #homeBack, #pickText, #netInfo) { transform: none !important; transition: none !important; } /* header + host/join card are locked to the felt card; only the room cards glide up */
+html.slideMenus #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms :is(.hcard, .pick) { transition-delay: calc(.45s + var(--i, 0) * .07s); } /* room cards glide up once the felt card has swung in */
+html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !important; }
+
 </style>
 
   <main id="table">
@@ -874,10 +1097,24 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     <div id="sepia"></div><!-- saloon only: old-photo sepia over everything -->
     <button id="menuBtn" title="Menu" aria-label="Back to the menu"></button>
     <div id="netToast" hidden></div>
-    <div id="leaveAsk" hidden>
-      <p>Leave this game?<br><small id="leaveWhy">You'll drop out of the online game.</small></p>
-      <button id="leaveStay" class="textBtn">Stay</button>
-      <button id="leaveGo" class="textBtn">Leave</button>
+    <div id="leaveAsk" hidden><!-- the in-game ☰ menu (2026-12-08: was just "Leave this game?") -->
+      <p>Menu</p>
+      <button id="leaveStay" class="textBtn">Back to game</button>
+      <button id="fbOpen" class="textBtn">Send feedback</button>
+      <button id="leaveGo" class="textBtn">Leave game</button>
+      <small id="leaveWhy">You'll drop out of the online game.</small>
+    </div>
+    <div id="fbBox" hidden><!-- feedback: a bug or an idea, saved to Firebase feedback/ (ui.js "Feedback") -->
+      <p>Send feedback</p>
+      <div class="fbKind"><button class="textBtn on" data-k="bug">Bug</button><button class="textBtn" data-k="idea">Idea</button></div>
+      <textarea id="fbText" maxlength="1000" rows="5" placeholder="What happened? Or what's your idea?"></textarea>
+      <button id="fbCancel" class="textBtn">Cancel</button>
+      <button id="fbSend" class="textBtn">Send</button>
+    </div>
+    <div id="joinAsk" hidden><!-- host: someone asks to join a game that's already going (ui.js askCheck) -->
+      <p><span id="joinAskText"></span><br><small id="joinAskWhy"></small></p>
+      <button id="joinNo" class="textBtn">Not now</button>
+      <button id="joinYes" class="textBtn">Let them in</button>
     </div>
     <!-- Home: title + 3 cards; then a room page (solo / host / join) with a card per room -->
     <div id="home" data-mode="start">
@@ -904,7 +1141,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         <p class="pick" id="pickText">Pick a room</p>
         <div id="rooms"></div>
       </div>
-      <button id="homeBack" class="back">‹ Back</button>    </div>
+      <button id="homeBack" class="back" aria-label="Back">‹ Back</button>    </div>
     <button id="btnReady" class="textBtn" title="Start" hidden>Ready?</button>
     <div id="winScreen" hidden>
       <div class="box">
@@ -1202,6 +1439,21 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     if (!pl) return fail('No such player');
     if (s.phase === 'over') return fail('Game is over');
 
+    // Online (2026-12-08): the host hands an away player's seat to a bot, which finishes the game for them.
+    // Logged like any move, so every phone (and anyone replaying later) makes the same swap.
+    if (a.type === 'botify') {
+      const t = s.players[a.seat];
+      if (!t || t.isBot) return fail('No such player');
+      t.isBot = true;
+      if (s.phase === 'setup' && !t.ready) { // still choosing face-ups: the bot picks from all 6 again
+        t.hand.push(...t.faceUp.splice(0));
+        botSetup(s, a.seat);
+        startIfReady(s);
+      }
+      emit(s, { t: 'botify', p: a.seat });
+      return ok();
+    }
+
     if (s.phase === 'setup') {
       if (pl.ready) return fail('Already ready');
       if (a.type === 'toFaceUp') {
@@ -1392,6 +1644,13 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   }
 
   // One action at a time, so the page can show each move.
+  // Bots slip in their matching cards too (2026-12-08): every match they hold, all at once
+  // (dumping cards is always good, and a 4th of a kind burns + gives them the turn back).
+  function botSlip(s, p) {
+    const sl = slippable(s, p);
+    return sl.ids.length ? { type: 'slip', cardIds: sl.ids } : null;
+  }
+
   function botAction(s, p) {
     if (s.phase !== 'play' || s.turn !== p) return null;
     if (s.mustPickUp) return { type: 'pickUp' };
@@ -1497,7 +1756,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     };
   }
 
-  const Engine = { BOT_LEVELS, newGame, apply, botAction, viewFor, playable, canPlayCard,
+  const Engine = { BOT_LEVELS, newGame, apply, botAction, botSlip, viewFor, playable, canPlayCard,
                    canEndTurn, canPickUp, canDraw, VALUE, MIN_PLAYERS, MAX_PLAYERS, TABLE_CARDS, START_HAND };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
@@ -1709,7 +1968,8 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // No picker (2026-12-07): a link with ?deck=ut gives that phone the UT deck for good;
   // ?deck=classic goes back. Only the chosen deck's pictures load. CSS: html[data-deck="..."].
   // back = card back picture, mid = picture that replaces the big suit in the middle of every front.
-  const DECKS = { ut: { back: 'deck_ut_back', mid: 'deck_ut_logo' } };
+  // tag = a stamp under the home title for that edition (CSS #edition). UT = "The Andy Edition" (2026-12-08).
+  const DECKS = { ut: { back: 'deck_ut_back', mid: 'deck_ut_logo', tag: 'The Andy Edition' } };
   let deckName = '';
   try {
     const q = (new URLSearchParams(location.search).get('deck') || '').toLowerCase();
@@ -1718,6 +1978,10 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   } catch (e) { /* ignore */ }
   const DECK = DECKS[deckName] || null;
   if (DECK) document.documentElement.dataset.deck = deckName;
+  { // normal deck: "1–4 Players" in the same stamp (2026-12-08)
+    const t = document.createElement('span'); t.id = 'edition'; t.textContent = DECK && DECK.tag ? DECK.tag : '1–4 Players';
+    const h = document.getElementById('homeTitle'); if (h) h.appendChild(t);
+  }
 
   // ---------------------------------------------------------------- Cards
   function cardEl(card, cls) {
@@ -1962,7 +2226,6 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       if (e.p === ME || e.p === undefined) continue;
       if (e.t === 'draw') for (let i = 0; i < e.n; i++) ghost(deckSpot, offscreenSpot(e.p), playedThenDrew(e.p) + i * 70, de);
     }
-    if (landed.length) setTimeout(() => buzz(shook ? 9 : 4), landAt);
     const burnEv = fresh.find((e) => e.t === 'burn');
     if (burnEv) {
       setTimeout(wipeBurned, landAt + 150);
@@ -2087,15 +2350,13 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         { translate: '0px 0px', rotate: endRot + 'deg' }],
         { duration: land, delay: react[i] + 60, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
     });
-    buzz([10, 40, 14]);
     return at + 800; // ms until the last one has landed
   }
 
-  // Phone vibration (Android; iPhones ignore it).
-  // OFF for now (iPhones can't vibrate, so it'd be uneven between friends).
-  // Flip to true to bring all the buzzes back.
-  const BUZZ_ON = false;
-  function buzz(pattern) { if (!BUZZ_ON) return; try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* not allowed here */ } }
+  // Phone vibration: REMOVED 2026-12-08 (iPhones can't vibrate; user asked for it gone). The buzz the user still felt was
+  // Android's own long-press buzz (it's getting ready to show a copy/save menu): blocked here.
+  // No long-press menu anywhere in the game, except in the name / code boxes (so paste still works there).
+  document.addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
 
   // Just past a player's edge of the screen: where their hand really is.
   function offscreenSpot(p) {
@@ -2141,13 +2402,39 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   function noteFling(g) { slam = { speed: Math.hypot(g.vx || 0, g.vy || 0), at: Date.now() }; }
 
   // ---------------------------------------------------------------- Draw
+  // Your turn (2026-12-08): the playable cards' outline is bolder, and if you haven't moved for TURN_NUDGE_MS it
+  // starts flashing like the pick-up circle (#table.turnWait). Restarts on every move of yours / new turn.
+  const TURN_NUDGE_MS = 5000;
+  let turnNudgeT = 0, turnNudgeOn = false;
+  function turnNudge(v, fresh) {
+    const mine = v.phase === 'play' && v.turn === ME && myOptions(v).ids.length > 0;
+    if (!mine) { clearTimeout(turnNudgeT); turnNudgeOn = false; $('table').classList.remove('turnWait'); return; }
+    if (turnNudgeOn && !fresh.some((e) => e.p === ME || e.t === 'turn')) return; // still waiting on the same move
+    turnNudgeOn = true;
+    clearTimeout(turnNudgeT);
+    $('table').classList.remove('turnWait');
+    turnNudgeT = setTimeout(() => $('table').classList.add('turnWait'), TURN_NUDGE_MS);
+  }
+  // a seat a bot took over from an away player shows its seat number (2, 3, 4) like the other bots, so you can tell (2026-12-08)
+  function shownName(p, i) { return net && p.isBot ? String(i + 1) : p.name; }
   function render() {
     if (gesture) { renderPending = true; return; } // don't yank a card out from under a finger
     const before = snapshot();
     const v = Engine.viewFor(S, ME);
+    if (net && v.players[ME] && v.players[ME].isBot) { // watching: a bot plays my seat, so nothing lights up to tap
+      v.playable = { zone: v.playable.zone, ids: [] };
+      if (v.slip) v.slip = { zone: v.slip.zone, ids: [] };
+    }
     lastView = v;
     const fresh = v.events.filter((e) => e.seq > seenSeq);
     if (v.events.length) seenSeq = v.events[v.events.length - 1].seq;
+    if (net) fresh.forEach((e) => { // someone was away too long
+      if (e.t !== 'botify') return;
+      if (e.p === ME) { netToast('You were away too long. A bot stole your seat: you can watch while you wait. The host can let you back in after this game.', 6000); askToJoin(); } // longer note: fades after 6s (user, 2026-12-08)
+      else netToast(v.players[e.p].name + ' was away too long: a bot took their seat');
+    });
+    if (net && net.mode === 'guest' && v.players[ME] && v.players[ME].isBot) askToJoin(); // back to watch (once per game)
+    turnNudge(v, fresh);
     cleanSelection(v);
 
     const pick = fresh.find((e) => e.t === 'pickup');
@@ -2178,7 +2465,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     $('winScreen').hidden = !(v.phase === 'over' && winReady);
     if (v.phase === 'over') {
       // long names: "wins" drops to its own line and the text shrinks to fit the screen
-      const wt = v.winner === ME ? 'You win!' : v.players[v.winner].name + (v.players[v.winner].name.length > 4 ? '\nwins' : ' wins');
+      const wn = shownName(v.players[v.winner], v.winner), wt = v.winner === ME ? 'You win!' : wn + (wn.length > 4 ? '\nwins' : ' wins');
       const wEl = $('winText');
       if (wEl.textContent !== wt || wEl.dataset.fit !== '1') {
         wEl.textContent = wt; wEl.style.fontSize = ''; wEl.dataset.fit = '';
@@ -2188,6 +2475,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         }
       }
       rematchLabel();
+      askCheck(); // host: anyone waiting to join gets asked now the game's over
     }
   }
 
@@ -2368,6 +2656,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     const n = v.players.length;
     const seats = SEATS[n] || SEATS[4];
     const changes = []; // shadow hands whose card count changed
+    const litBadges = []; // [badge, letters]: their cut-out masks get made after the rails are added
     drawLines(n, seats);
     v.players.forEach((p, i) => {
       const pos = SEAT_POS[seats[(i - ME + n) % n]];
@@ -2410,13 +2699,10 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       if (!mine) { // their name badge: first 2 letters, in the room's colours; lit up on their turn
         const badge = document.createElement('div');
         badge.className = 'badge' + (pos === SEAT_POS.top ? ' mid' : Math.sin(pos.rot * Math.PI / 180) < -0.1 ? ' far' : ''); // 'far' = other end, so it sits at the top of the screen; 'mid' = top player: centred between their cards and the deck
-        badge.innerHTML = '<span style="translate:0 ' + inkNudge(initials(p.name)) + 'em"></span>';
-        badge.firstChild.textContent = initials(p.name);
+        badge.innerHTML = '<span style="translate:0 ' + inkNudge(initials(shownName(p, i))) + 'em"></span>';
+        badge.firstChild.textContent = initials(shownName(p, i));
         rail.appendChild(badge);
-        // lit (their turn / ready): filled in the accent with the letters cut out -- a mask with the text punched through
-        const ratio = (parseFloat(getComputedStyle(badge).fontSize) || 1) / (badge.offsetWidth || 1);
-        const k = knockUrl(initials(p.name), ratio);
-        if (k) badge.style.setProperty('--knock', 'url(' + k + ')');
+        litBadges.push([badge, initials(shownName(p, i))]); // its cut-out mask is made once the rail is on the page (below)
       }
       { // ring token (trial, html.ringBadges): everyone incl. me, round the pile toward their seat; lit on their turn
         const tb = $('table'), W = tb.clientWidth || 1, H = tb.clientHeight || 1;
@@ -2426,7 +2712,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         tok.dataset.p = i;
         tok.style.setProperty('--ux', (dx / len).toFixed(4));
         tok.style.setProperty('--uy', (dy / len).toFixed(4));
-        tok.textContent = mine ? (net ? initials(p.name) : 'P' + (i + 1)) : initials(p.name); // single player: P1 (me); bots are named 2, 3, 4 (2026-12-07)
+        tok.textContent = mine ? (net ? initials(shownName(p, i)) : 'P' + (i + 1)) : initials(shownName(p, i)); // single player: P1 (me); bots are named 2, 3, 4 (2026-12-07)
         $('ringLayer').appendChild(tok);
       }
       if (!mine) { // faint shadow of their hand
@@ -2445,6 +2731,16 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         if (animateIt) changes.push([sh, was, now, played, picked]);
       }
       box.appendChild(rail);
+    });
+    // lit (their turn / ready): filled in the accent with the letters cut out -- a mask with the text punched through.
+    // Measured only now that the rails are on the page: before, the size read as 0, so the cut-out letters came out
+    // huge ("the number gets suddenly larger when it's their turn", fixed 2026-12-08).
+    markAway(); // away players' badges keep pulsing through redraws
+    litBadges.forEach(([badge, text]) => {
+      const fs = parseFloat(getComputedStyle(badge).fontSize), w = badge.offsetWidth;
+      if (!fs || !w) return;
+      const k = knockUrl(text, fs / w);
+      if (k) badge.style.setProperty('--knock', 'url(' + k + ')');
     });
     changes.forEach(([sh, was, now, played, picked]) => {
       // ...then move to the new count. After a pickup, wait until the scooped cards have
@@ -2637,12 +2933,13 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     cards.forEach((el, k) => {
       el.classList.toggle('focus', k === i);
       el.classList.remove('grouped');
+      el.style.removeProperty('--lift'); // a lifted match's height (armGroup) goes with the 'grouped' mark
       el.style.setProperty('--push', (pos[k] - L.xs[k]) + 'px');
     });
   }
 
   // Holding on a card for a moment also lifts every matching card to its
-  // left. A flick then plays the whole group.
+  // left (BY DESIGN, user 2026-12-08: hold the 2nd of 3 copies = play just 2). A flick then plays the whole group.
   const HOLD_GROUP_MS = 350;
   function armGroup(g) {
     clearTimeout(g.groupTimer);
@@ -2655,13 +2952,17 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       const c = focusEl && myCard(lastView, focusEl.dataset.id);
       if (!c) return;
       // matching cards to the LEFT of the held one (the hand is sorted, so they sit together)
+      // They rise to exactly the held card's height (its lift + the fan's curve), so the held card's
+      // shadow doesn't fall across them (2026-12-08 user bug; they used to sit a bit lower)
+      const arcOf = (el) => parseFloat(el.style.getPropertyValue('--arc')) || 0;
+      const top = -0.5 * focusEl.offsetWidth + arcOf(focusEl); // = .focus --lift (21cqw * -.5) + its arc
       for (let k = g.focus - 1; k >= 0; k--) {
         const m = myCard(lastView, cards[k].dataset.id);
         if (!m || m.rank !== c.rank) break;
         cards[k].classList.add('grouped');
+        cards[k].style.setProperty('--lift', (top - arcOf(cards[k])) + 'px');
         g.group.push(m.id);
       }
-      if (g.group.length) buzz(3);
     }, HOLD_GROUP_MS);
   }
 
@@ -2730,7 +3031,6 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         g.fx = e.clientX; g.fy = e.clientY - dir * pre; // carried on from where it already is
         clearTimeout(g.groupTimer);
         lifted().forEach((c) => c.classList.add('dragging'));
-        if (dir < 0) buzz([3, 45, 4, 32, 6, 22, 8]); // rising buzz: the card dragging out against the others
       }
     }
     if (g.fling) {
@@ -2748,11 +3048,16 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     // wobble shouldn't switch cards. Otherwise keep sifting.
     if (g.moved && !(pull > 10 && straight)) {
       const i = handIndexAt(e.clientX, g.focus);
-      if (i !== g.focus) {
+      // Only step the way the finger actually went (2026-12-08 bug): pressing a card opens the hand up
+      // and shifts that card right, out from under the finger, so the slightest wobble used to snap to
+      // the card on its LEFT (pressing the far-right copy of a pair ended up holding the left one).
+      const sx0 = g.stepX !== undefined ? g.stepX : g.x0; // (not g.lx: track() uses that for speed)
+      const wrongWay = (i < g.focus && e.clientX > sx0 - 6) || (i > g.focus && e.clientX < sx0 + 6); // + a few px: a wobble isn't a step
+      if (i !== g.focus && !wrongWay) {
         lifted().forEach((c) => { c.style.translate = ''; });
         g.focus = i; setFocus(i); armGroup(g);
+        g.stepX = e.clientX; // the next step is judged from here
         g.sy = e.clientY; g.sx = e.clientX; // lifting counts from here
-        buzz(3); // tiny tick per card
       }
     }
   }
@@ -2866,7 +3171,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         const el = rail && rail.querySelector('.slot .card.up[data-id="' + m.id + '"]');
         if (el) { el.classList.add('grouped'); g.group.push(m.id); }
       }
-      if (g.group.length) { g.el.classList.add('grouped'); buzz(3); }
+      if (g.group.length) { g.el.classList.add('grouped'); }
     }, HOLD_GROUP_MS);
   }
   const tableGroupEls = (g) => g.group.map((id) => document.querySelector('.rail .slot .card.up[data-id="' + id + '"]')).filter(Boolean);
@@ -2952,6 +3257,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // ---------------------------------------------------------------- Input
   function act(a) {
     if (revealBusy) return;
+    if (net && S.players[ME] && S.players[ME].isBot) return; // a bot has my seat: just watching
     if (net && net.mode === 'guest') {
       // shown straight away; the host puts it in the shared move list and we check it comes back
       const r = Engine.apply(S, ME, a);
@@ -2978,7 +3284,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // ---------------------------------------------------------------- Bots
   // A new turn waits TURN_GAP before its first move (that's when the previous
   // player can slip cards in); moves within a turn wait BOT_DELAY.
-  var botPace = 1;
+  var botPace = 1, slipTimer = 0;
   function scheduleBot() {
     clearTimeout(botTimer);
     if (net && net.mode === 'guest') return; // online, the host's phone runs the bots (their moves arrive in the list)
@@ -2988,6 +3294,16 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       // nobody's sure yet), then whoever flipped it takes the lot — me too.
       botTimer = setTimeout(() => { hostApply(S.turn, { type: 'pickUp' }); render(); scheduleBot(); }, FLIP_HOLD);
       return;
+    }
+    // A bot that just ended its turn on a normal card slips in any matches, quick like a person
+    // reacting (0.35-0.75s: inside the next player's TURN_GAP wait, so it usually beats them)
+    clearTimeout(slipTimer);
+    if (S.slip && S.slip.p !== S.turn && S.players[S.slip.p].isBot) {
+      const sp = S.slip.p;
+      slipTimer = setTimeout(() => {
+        const a = Engine.botSlip(S, sp);
+        if (a && hostApply(sp, a).ok) { render(); scheduleBot(); }
+      }, 350 + Math.random() * 400);
     }
     if (!S.players[S.turn].isBot) return;
     let key = 0;
@@ -3047,7 +3363,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
 
     // 2026-12-07 (user's pick, now the default): no deal -> the room opens with the cards already down, the deck
     // in its spot, and the shadow hands sliding in. The old deal is kept: test build ⚙ 'Old deal' ('champaign.fullDeal' = '1').
-    let skip = true; try { skip = localStorage.getItem('champaign.fullDeal') !== '1'; } catch (e) { /* ignore */ }
+    const skip = true; // (the old deal's test switch 'champaign.fullDeal' was removed 2026-12-08; the old deal code below stays for now)
     let C = null;
     if (skip) {
       document.querySelectorAll('.rail .slot .card.back').forEach((el) => { el.style.visibility = 'visible'; });
@@ -3796,15 +4112,16 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // 2026-12-07 later: doodles are the NORMAL Club again (no Club alt); the dark wood moved to the Saloon's alt.
   const doodleOn = () => CLUB_DOODLE && document.documentElement.dataset.theme === 'neon';
   // MAT_KEY v2 = started fresh with the muted pens (2026-12-07); the old neon doodles are dropped below
-  const MAT_W = 540, MAT_H = 1170, MAT_KEY = 'champaign.clubMat2', PEN_KEY = 'champaign.lastPen';
-  try { localStorage.removeItem('champaign.clubMat'); } catch (e) { /* ignore */ }
+  // v3 (2026-12-08) = wiped clean again for a fresh table (user)
+  const MAT_W = 540, MAT_H = 1170, MAT_KEY = 'champaign.clubMat3', PEN_KEY = 'champaign.lastPen';
+  try { localStorage.removeItem('champaign.clubMat'); localStorage.removeItem('champaign.clubMat2'); } catch (e) { /* ignore */ }
   const DOODLE_FADE = 0.72; // how strong a finished line is (1 = full paint)
   // muted paint-pen colours (was bright neon; user wants it to look like real paint pens on a table)
   const PENS = ['#b8483e', '#c46a32', '#b5634b', '#9c4a2e', '#c9a23a', '#b8893a', '#8a8a45', '#7f9a6a',
                 '#4f7a55', '#8fbfa6', '#4f8a8b', '#7fa8c9', '#5a7aa8', '#6f7f8c', '#8c7bb0', '#8a5a7a',
                 '#c07a8e', '#e6dcc4', '#ece6da', '#9a9a9a'];
   // pen size: a random tip size each time too (1 = normal), from thin liner to fat marker
-  const PEN_SIZES = [0.4, 0.6, 0.85, 1.15, 1.5, 2, 2.6];
+  const PEN_SIZES = [1, 1.15, 1.5, 2, 2.6]; // thin ones (0.4 / 0.6 / 0.85) dropped: too scratchy (user, 2026-12-08)
   let penColor = PENS[0], penSize = 1;
   function newPen() { // a different colour from last time
     let last = ''; try { last = localStorage.getItem(PEN_KEY) || ''; } catch (e) { /* ignore */ }
@@ -3961,13 +4278,115 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     const t = $('netToast');
     t.textContent = text; t.hidden = false;
     clearTimeout(toastTimer);
-    if (!stay) toastTimer = setTimeout(() => { t.hidden = true; }, 3000);
+    if (stay !== true) toastTimer = setTimeout(() => { t.hidden = true; }, typeof stay === 'number' ? stay : 3000); // stay: true = until replaced, a number = ms
   }
   function netTrouble() {
     if (!net) return;
     setNetStatus('Connection trouble — check your signal');
     if (!homeOpen) netToast('Connection trouble — check your signal');
   }
+  // ---- Away players (2026-12-08). Each phone in a game stamps games/CODE/rN/here/<id> every HERE_BEAT while the
+  // game page is SHOWING (switched to another app / screen locked = no stamps; left open = stays "here").
+  // Everyone notes when they last SAW each stamp, by their own clock (phone clocks never compared).
+  // Quiet for AWAY_AFTER = that player's badge softly pulses (the game may wait on them).
+  // Quiet for KICK_AFTER = the host hands their seat to a bot, which finishes the game (also while picking face-ups).
+  // They can come back and watch (Rejoin), and ask to join; the host's "would like to join" box shows when the game ends.
+  // (2026-12-08 user: pulse as soon as a check-in is missed, ~10s: so stamps every 5s, pulse after 10s quiet)
+  const HERE_BEAT = 5e3, AWAY_AFTER = 10e3, KICK_AFTER = 60e3;
+  let hereSeen = {}, hereTimer = 0, hereLast = 0;
+  function hereStamp() {
+    if (!net || !net.base || document.hidden) return;
+    hereLast = Date.now();
+    Net.put(net.base + '/here/' + Net.myId, Net.SERVER_TIME).catch(() => {});
+  }
+  const hereFresh = () => { const now = Date.now(); if (net && net.meta) net.meta.players.forEach((p) => { if (!p.isBot) hereSeen[p.id] = now; }); };
+  function hereStart() { // at each round start (from startRoundNow)
+    hereSeen = {}; hereFresh(); // everyone gets a fresh start
+    hereStamp();
+    net.stops.push(Net.listen(net.base + '/here', (p, data) => {
+      if (p === '/') { hereFresh(); return; } // first look / reconnect: count everyone as just seen
+      const id = p.slice(1);
+      if (!data || id.includes('/')) return;
+      hereSeen[id] = Date.now();
+      // a player a bot replaced is back on the page: they're watching now (tell everyone once)
+      const i = net.meta.players.findIndex((pl) => pl.id === id);
+      net.watching = net.watching || new Set();
+      if (i >= 0 && id !== Net.myId && S && S.players[i] && S.players[i].isBot && !net.meta.players[i].isBot && !net.watching.has(id)) {
+        net.watching.add(id);
+        netToast(net.meta.players[i].name + ' is watching');
+      }
+    }));
+    clearInterval(hereTimer);
+    hereTimer = setInterval(hereTick, 2000);
+  }
+  // Is seat i a person who's gone quiet? (not me, not a bot)
+  function isAway(i) {
+    if (!net || !net.meta || !S || !S.players[i]) return false;
+    const p = net.meta.players[i];
+    if (!p || p.isBot || p.id === Net.myId || S.players[i].isBot || S.phase === 'over') return false;
+    return Date.now() - (hereSeen[p.id] || 0) > AWAY_AFTER;
+  }
+  function markAway() {
+    document.querySelectorAll('#seats .rail[data-p], #ringLayer .ringTok[data-p]').forEach((el) => el.classList.toggle('away', isAway(+el.dataset.p)));
+  }
+  function hereTick() {
+    if (!net || !net.base || !S) return;
+    if (Date.now() - hereLast >= HERE_BEAT) hereStamp();
+    markAway();
+    // host: hand a long-gone player's seat to a bot. Only while the host's own page is showing (a hidden
+    // page hears nothing, so everyone would look gone).
+    if (net.mode !== 'host' || document.hidden || S.phase === 'over' || revealBusy) return;
+    let changed = false;
+    net.meta.players.forEach((p, i) => {
+      if (p.isBot || p.id === Net.myId || S.players[i].isBot) return;
+      if (Date.now() - (hereSeen[p.id] || 0) > KICK_AFTER && hostApply(ME, { type: 'botify', seat: i }).ok) changed = true;
+    });
+    if (changed) { render(); scheduleBot(); }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !net || !net.base) return;
+    hereFresh(); // back on the page: I heard nothing while away, so give everyone a fresh start
+    hereStamp();
+  });
+  // ---- Asking to join a game that's already going (2026-12-08): a player a bot replaced (back to watch), or someone
+  // new joining mid-game, puts games/CODE/lobby/ask/<id> = round. The host gets a "X would like to join" box
+  // (like the Leave box) once the game is over (or they're back on the menus): Let them in = dealt in next game.
+  // Before the very first game everyone who joins is simply in (no asking).
+  function askToJoin(round) {
+    if (!net || net.mode !== 'guest') return;
+    round = round || net.round;
+    if (net.askedJoin === round) return;
+    net.askedJoin = round;
+    Net.put('games/' + net.code + '/lobby/ask/' + Net.myId, round).catch(() => {});
+    rematchLabel();
+  }
+  function admittedIds() { // host: who gets dealt into the next game (after the first)
+    const ids = new Set(activeHumans().map((p) => p.id));
+    if (net.allowed) net.allowed.forEach((id) => ids.add(id));
+    ids.add(Net.myId);
+    return ids;
+  }
+  function askCheck() {
+    if (!net || net.mode !== 'host' || !net.round || !$('joinAsk').hidden) return;
+    if (S && S.phase !== 'over' && !homeOpen) return; // mid-game: wait until it ends
+    const ok = admittedIds();
+    net.denied = net.denied || new Set();
+    const asker = Object.entries((net.lobby && net.lobby.ask) || {}).find(([id, r]) => typeof r === 'number' && r >= net.round - 1 &&
+      !ok.has(id) && !net.denied.has(id) && (net.joins || []).some((j) => j.id === id)); // only if they're actually here
+    if (!asker) return;
+    const id = asker[0], name = net.joins.find((j) => j.id === id).name;
+    const full = ok.size >= Engine.MAX_PLAYERS;
+    $('joinAskText').textContent = name + ' would like to join';
+    $('joinAskWhy').textContent = full ? 'The table is full (4 players).' : "They'll be dealt in next game.";
+    $('joinYes').hidden = full;
+    $('joinNo').textContent = full ? 'OK' : 'Not now';
+    $('joinAsk').dataset.id = id;
+    $('joinAsk').hidden = false;
+  }
+  $('joinYes').onclick = () => { if (!net) { $('joinAsk').hidden = true; return; } (net.allowed = net.allowed || new Set()).add($('joinAsk').dataset.id); $('joinAsk').hidden = true; showLobby(); askCheck(); };
+  $('joinNo').onclick = () => { if (!net) { $('joinAsk').hidden = true; return; } (net.denied = net.denied || new Set()).add($('joinAsk').dataset.id); $('joinAsk').hidden = true; askCheck(); };
+  // People in this game who are still playing it themselves (not replaced by a bot)
+  const activeHumans = () => !net || !net.meta ? [] : net.meta.players.filter((p, i) => !p.isBot && !(S && S.players[i] && S.players[i].isBot && S.players.length === net.meta.players.length));
   function hostApply(p, a) {
     const r = Engine.apply(S, p, a);
     if (r.ok && net && net.mode === 'host' && net.base) {
@@ -3989,6 +4408,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         net.done.add(k);
         const seat = m && net.meta.players[m.p];
         if (!m || !m.a || !seat || seat.id !== m.id) continue; // you can only move your own seat
+        if (S.players[m.p] && S.players[m.p].isBot) continue; // ...unless a bot has taken it over
         if (hostApply(m.p, m.a).ok) changed = true;
       }
       if (changed) { render(); scheduleBot(); }
@@ -4068,7 +4488,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   const voteNow = (v) => v && (v.round || 0) === ((net && net.round) || 0);
   function drawVotes() {
     if (net && $('home').dataset.mode === 'switch' && net.meta) { // "Switch room": how many have picked
-      const humans = net.meta.players.filter((p) => !p.isBot);
+      const humans = activeHumans();
       const n = humans.filter((p) => voteNow((net.votes || {})[p.id])).length;
       $('pickText').textContent = 'Everyone pick a room · ' + n + '/' + humans.length;
     }
@@ -4108,6 +4528,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     b.classList.remove('asked');
     if (!net) { b.textContent = 'Rematch?'; b.disabled = false; return; }
     if (net.mode === 'guest') {
+      if (S && S.players[ME] && S.players[ME].isBot) { b.textContent = 'Asked to join: host decides'; b.disabled = true; return; } // watching
       const asked = net.asked === net.round;
       b.textContent = asked ? 'Asked! Host deals…' : 'Ask for a rematch';
       b.disabled = asked;
@@ -4126,6 +4547,8 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       clearInterval(net.beat);
       Net.del('games/' + net.code + '/lobby/joins/' + Net.myId).catch(() => {}); // out of the room's list
     }
+    clearInterval(hereTimer);
+    $('joinAsk').hidden = true;
     net = null;
     ME = 0;
     showLobby();
@@ -4147,7 +4570,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       const all = Object.values(net.lobby.joins || {}).filter((j) => j && j.id);
       const newest = Math.max(0, ...all.map((j) => j.at || 0));
       net.joins = all.filter((j) => (j.at || 0) >= newest - JOIN_FRESH) // only phones still here (see JOIN_BEAT)
-        .sort((a, b) => (a.at || 0) - (b.at || 0)).slice(0, Engine.MAX_PLAYERS)
+        .sort((a, b) => (a.at || 0) - (b.at || 0)) // (no seat limit here: the host's deal takes the first 4 let in)
         .map((j) => ({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) }));
       net.votes = net.lobby.vote || {};
       drawVotes();
@@ -4155,8 +4578,8 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
         net.want = net.lobby.want || {};
         const before = $('btnRestart').classList.contains('asked');
         rematchLabel();
-        if (!before && $('btnRestart').classList.contains('asked') && S && S.phase === 'over') buzz([6, 60, 6]);
         switchReady();
+        askCheck(); // someone asking to join?
       }
       showLobby();
     }));
@@ -4164,7 +4587,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // Host, "Switch room": once every person in the game has picked a room for the next one, deal it there
   function switchReady() {
     if (!net || net.mode !== 'host' || !net.round || !net.meta || !S || S.phase !== 'over' || net.switchGo === net.round) return;
-    if (!net.meta.players.filter((p) => !p.isBot).every((p) => voteNow((net.votes || {})[p.id]))) return;
+    if (!activeHumans().every((p) => voteNow((net.votes || {})[p.id]))) return; // (a player a bot replaced doesn't hold it up)
     net.switchGo = net.round;
     hostStartRound();
   }
@@ -4176,12 +4599,36 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && net && net.beat) putJoin().catch(() => {}); }); // back on the page: stamp at once
   function joinBeat() { // after the first putJoin
     clearInterval(net.beat);
-    net.beat = setInterval(() => { if (net && !document.hidden) putJoin().catch(() => {}); }, JOIN_BEAT);
+    net.beat = setInterval(() => {
+      if (net && !document.hidden) { putJoin().catch(() => {}); if (net.mode === 'guest') guestSave(net.code); } // guest: "last here" stamp for Rejoin
+    }, JOIN_BEAT);
   }
   // Keeping your game (2026-12-08): this phone remembers the game it hosts. Backing out and tapping
   // "Host a game" again, or opening your own invite link, takes you back into THE SAME game (same code,
   // same players still joined) instead of making a new one -- so "Start a new game" brings everyone along.
   // 2026-12-08: kept for good (no time limit): every phone has its own host game + code, used every time it invites.
+  // Rejoin (2026-12-08): a guest's phone remembers the game it joined. While that game is still running
+  // with them in it (asked from the server), the "Join a game" card turns into "Rejoin ABCD": one tap = back in,
+  // mid-hand (same player id, the moves so far are replayed). Only for 10 min after you were last in the game
+  // (games last a few minutes; the stamp is renewed every JOIN_BEAT while you're there), and the round must be < 1h old.
+  const GUEST_KEY = 'champaign.joined', REJOIN_MAX = 10 * 60e3, ROUND_MAX = 3600e3;
+  const guestSave = (code) => { try { localStorage.setItem(GUEST_KEY, JSON.stringify({ code, at: Date.now() })); } catch (e) { /* ignore */ } };
+  let rejoinCode = null;
+  function setRejoin(code) {
+    rejoinCode = code;
+    const b = document.querySelector('#pgMain .hcard[data-go="join"]');
+    if (b) b.querySelector('span').textContent = code ? 'Rejoin ' + code : 'Join a game';
+  }
+  async function checkRejoin() {
+    let s = null; try { s = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); } catch (e) { /* ignore */ }
+    if (!s || !s.code || Date.now() - s.at > REJOIN_MAX) { setRejoin(null); return; }
+    try {
+      await Net.ready();
+      const m = await Net.get('games/' + s.code + '/meta');
+      const live = m && m.host !== Net.myId && m.players && m.players.some((p) => p.id === Net.myId) && !(m.at && Date.now() - m.at > ROUND_MAX);
+      setRejoin(live ? s.code : null);
+    } catch (e) { setRejoin(null); } // no signal: plain Join
+  }
   const HOST_KEY = 'champaign.hosting';
   const hostSave = (code) => { try { localStorage.setItem(HOST_KEY, JSON.stringify({ code, at: Date.now() })); } catch (e) { /* ignore */ } };
   function hostSaved() {
@@ -4220,7 +4667,10 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
   // Host: deal a new game to everyone who's joined (bots fill up to 4 seats), in the voted room
   async function hostStartRound() {
     if (!net || net.mode !== 'host') return;
-    const players = net.joins.slice(0, Engine.MAX_PLAYERS).map((j) => ({ id: j.id, name: j.name }));
+    const ok = net.round ? admittedIds() : null; // after the first game: only players still in it + people let in
+    const players = net.joins.filter((j) => !ok || ok.has(j.id)).slice(0, Engine.MAX_PLAYERS).map((j) => ({ id: j.id, name: j.name }));
+    net.allowed = new Set(); net.denied = new Set(); // fresh for the next game's asks
+    $('joinAsk').hidden = true;
     if (!players.some((p) => p.id === Net.myId)) players.unshift({ id: Net.myId, name: myName() });
     for (let b = 1; players.length < 4; b++) players.push({ id: 'bot' + b, name: String(players.length + 1), isBot: true }); // named by seat (2, 3, 4) like single player (2026-12-08)
     const meta = { host: Net.myId, at: Net.SERVER_TIME, round: (net.round || 0) + 1,
@@ -4250,9 +4700,14 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     }
     net = { mode: 'guest', code, round: 0, joins: [], stops: [], lobbyStops: [] };
     try { await putJoin(); joinBeat(); } catch (e) { netTrouble(); return; }
+    guestSave(code); // for the Rejoin card
     if (pendingVote) castVote(pendingVote); // a room tapped before joining
     const onMeta = (m) => {
-      if (net && net.mode === 'guest' && m && m.round > net.round && m.players && m.players.some((p) => p.id === Net.myId)) startRound(m);
+      if (!net || net.mode !== 'guest' || !m) return;
+      const inIt = m.players && m.players.some((p) => p.id === Net.myId);
+      if (m.round > net.round && inIt) startRound(m);
+      // a game already going without me (I'm new, or a bot took my seat last game): ask the host to let me in
+      else if (m.round > 0 && !inIt && (net.round === 0 || m.round > net.round)) askToJoin(m.round);
     };
     net.lobbyStops.push(Net.listen('games/' + code + '/meta', (p, data) => {
       if (p === '/') onMeta(data);
@@ -4329,7 +4784,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     function openPick() { clearTimeout(shutT); pick.classList.remove('closing'); pick.hidden = false; }
     btn.onclick = (e) => { e.stopPropagation(); if (pick.hidden || pick.classList.contains('closing')) openPick(); else closePick(); };
     [btn, pick].forEach((el) => el.addEventListener('pointerdown', (e) => e.stopPropagation()));
-    document.addEventListener('pointerdown', (e) => { if (!pick.hidden && !e.target.closest('#emotePick, #emoteBtn')) closePick(); });
+    // stays open until its own button closes it, through plays and turns (user, 2026-12-08; tapping elsewhere used to close it)
     $('table').appendChild(btn); $('table').appendChild(pick);
   }
   function emoteListen() { // everyone's emotes this round; ones already there when we join are skipped
@@ -4365,6 +4820,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     net.base = 'games/' + net.code + '/r' + meta.round;
     net.log = {}; net.next = 0; net.n = 0; net.inbox = {}; net.done = new Set(); net.mine = [];
     ME = Math.max(0, meta.players.findIndex((p) => p.id === Net.myId));
+    if (net.mode === 'guest') guestSave(net.code); // each new round keeps the Rejoin card fresh
     if (meta.room && THEMES.includes(meta.room)) setTheme(meta.room); // the voted room, on every phone
     closeHome();
     showLobby();
@@ -4378,6 +4834,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       else if (!p.slice(1).includes('/') && data) add(p.slice(1), data);
     }));
     net.stops.push(emoteListen());
+    hereStart(); // who's actually on the page (away players pulse, then a bot takes over)
     { // Club doodles from the others (each arrives once; ones already there when we join are drawn too)
       const seen = new Set();
       net.stops.push(Net.listen(net.base + '/doodle', (p, data) => {
@@ -4508,7 +4965,7 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     // k = how open (0 = resting stack, 1 = fanned); f = which card is open (0-4, slides between cards)
     function apply() {
       const W = box.clientWidth, H = box.clientHeight, full = W * 0.486;
-      const base = Math.max(W * 0.12, (H - W * 0.4) / 4);  // the resting gap (same as the CSS --step)
+      const base = Math.max(W * 0.12, H / 5);  // the resting gap = the CSS --step (was (H - 0.4W) / 4, an old value: cards jumped a little on press)
       const g = Math.max(W * 0.05, (H - full) / 4);         // a squeezed card's gap while fanned
       const cards = box.children, rest = k < 0.002;
       for (let j = 1; j < cards.length; j++) { // cards only slide (no lifting or growing)
@@ -4517,22 +4974,34 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
       }
     }
     function tick() { // ease towards the finger / the resting stack (no bounce)
-      k += ((held && dragged ? 1 : 0) - k) * 0.25;
+      k += ((held ? 1 : 0) - k) * 0.25; // opens from the press (2026-12-08: was only once dragging, so a hold paused first)
       f += (fT - f) * 0.35;
       if (!held && k < 0.002) k = 0;
       apply();
       anim = (held || k > 0) ? requestAnimationFrame(tick) : 0;
     }
+    let holdT = 0;
     const move = (e) => {
       if (!dragged && Math.abs(e.clientY - y0) < 8) return;
       dragged = true;
-      const r = box.getBoundingClientRect();
-      fT = Math.max(0, Math.min(4, (e.clientY - r.top) / r.height * 5 - 0.5)); // finger height -> card
-      if (k < 0.01) f = fT; // opening fresh: start at the finger
-      if (!anim) anim = requestAnimationFrame(tick);
+      aim(e.clientY);
     };
+    function aim(clientY) {
+      const r = box.getBoundingClientRect(), y = clientY - r.top;
+      if (k < 0.01) { // opening fresh: start at the card under the finger
+        fT = f = Math.max(0, Math.min(4, Math.round(y / r.height * 5 - 0.5)));
+      } else {
+        // flip through (2026-12-08): the open card stays put until the finger actually reaches the next
+        // card's strip in the fanned stack, then that card slips up (was: a blend that slowly raised the next card)
+        const W = box.clientWidth, full = W * 0.486, g = Math.max(W * 0.05, (r.height - full) / 4);
+        let top = 0, pick = 0;
+        for (let j = 1; j <= 4; j++) { top += (j - 1 === fT ? full : g); if (y >= top) pick = j; }
+        fT = pick;
+      }
+      if (!anim) anim = requestAnimationFrame(tick);
+    }
     const up = () => {
-      held = false;
+      held = false; clearTimeout(holdT);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -4541,6 +5010,11 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     };
     box.addEventListener('pointerdown', (e) => {
       held = true; dragged = false; y0 = e.clientY;
+      // press (2026-12-08): the card under the finger starts opening straight away, no slide needed. A quick tap
+      // still picks the room; held past 0.25s it's a look, so letting go doesn't pick (same as after a slide).
+      aim(y0);
+      clearTimeout(holdT);
+      holdT = setTimeout(() => { if (held) dragged = true; }, 250);
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
@@ -4548,23 +5022,83 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     box.addEventListener('click', (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); } }, true);
   })();
   document.querySelectorAll('#pgMain .hcard').forEach((b) => {
-    b.onclick = () => { const go = b.dataset.go; homePage(go); if (go === 'host') hostGame(); };
+    b.onclick = async () => {
+      if (!roomsDone) { // tapped before the room page's pictures are in (slow phone data): wait for them, max 1.5s
+        if (b.dataset.waiting) return; b.dataset.waiting = '1';
+        await Promise.race([roomsReady, sleep(1500)]); delete b.dataset.waiting;
+      }
+      const go = b.dataset.go; homePage(go);
+      if (go === 'host') hostGame();
+      if (go === 'join' && rejoinCode) { $('netCode').value = rejoinCode; joinGame(); } // "Rejoin ABCD": straight back in
+    };
   });
   $('homeBack').onclick = () => { if (switching) { closeHome(); return; } netLeave(); homePage('main'); };
   $('btnSwitch').onclick = openSwitch;
   // Ask first, since going to the menu ends the game (online: drops you out of it)
   $('menuBtn').onclick = () => {
     $('leaveWhy').textContent = !net ? "This game won't be saved."
-      : net.mode === 'host' ? 'Your game stays open: tap Host a game to get back in.' : "You'll drop out of the online game.";
+      : net.mode === 'host' ? 'Your game stays open: tap Host a game to get back in.' : "You'll drop out of the online game: tap Rejoin to get back in.";
     $('leaveAsk').hidden = false;
   };
   $('leaveStay').onclick = () => { $('leaveAsk').hidden = true; };
-  $('leaveGo').onclick = () => { $('leaveAsk').hidden = true; openHome(); };
+  $('leaveGo').onclick = () => { const wasGuest = net && net.mode === 'guest'; $('leaveAsk').hidden = true; openHome(); if (wasGuest) checkRejoin(); };
+  // Feedback (2026-12-08): ☰ → Send feedback → Bug / Idea + text → saved to Firebase feedback/ (read it in the
+  // Firebase console: Realtime Database → Data → feedback). Players can't read it back, only add.
+  let fbKind = 'bug';
+  document.querySelectorAll('#fbBox .fbKind .textBtn').forEach((b) => {
+    b.onclick = () => { fbKind = b.dataset.k; document.querySelectorAll('#fbBox .fbKind .textBtn').forEach((x) => x.classList.toggle('on', x === b)); };
+  });
+  $('fbOpen').onclick = () => { $('leaveAsk').hidden = true; $('fbBox').hidden = false; $('fbSend').disabled = false; };
+  $('fbCancel').onclick = () => { $('fbBox').hidden = true; }; // the typed text stays, in case it was a slip
+  $('fbSend').onclick = async () => {
+    const t = $('fbText').value.trim();
+    if (!t) { $('fbText').focus(); return; }
+    $('fbSend').disabled = true;
+    try {
+      await Net.ready();
+      const where = (document.documentElement.dataset.theme || '') + '/' + (net ? net.mode : 'solo') + '/' + (deckName || 'classic');
+      await Net.post('feedback', { k: fbKind, t: t.slice(0, 1000), at: Net.SERVER_TIME, by: Net.myId, where: where.slice(0, 60) });
+      $('fbText').value = ''; $('fbBox').hidden = true;
+      netToast('Thanks Homie!');
+    } catch (e) {
+      $('fbSend').disabled = false;
+      netToast("Couldn't send: check your signal and try again.");
+    }
+  };
   // tapping anywhere outside the box = Stay (that tap only closes the box)
   document.addEventListener('pointerdown', (e) => {
     if ($('leaveAsk').hidden || e.target.closest('#leaveAsk, #menuBtn')) return;
     e.preventDefault(); e.stopPropagation();
     $('leaveAsk').hidden = true;
+  }, true);
+
+  // Back swipe / back button (2026-12-08): a web page can't switch off the phone's back gesture, so we keep
+  // one spare history step. Going "back" uses it up and we act instead of leaving the page:
+  //   in a game = show the Leave box (back again while it shows = Stay); solo room page / switch room = ‹ Back;
+  //   host or join lobby = nothing (‹ Back there closes the lobby, too much for a stray swipe);
+  //   the title page = nothing (a second back really leaves). Browsers only keep the step after a real tap.
+  const BACK_STEP = { champaign: 1 };
+  function backArm() { try { if (!(history.state && history.state.champaign)) history.pushState(BACK_STEP, ''); } catch (e) { /* ignore */ } }
+  window.addEventListener('popstate', () => {
+    const mode = $('home').dataset.mode;
+    if (homeOpen && (mode === 'main' || mode === 'start')) return; // title page: let the next back leave
+    if (homeOpen) { if (mode === 'solo' || switching) $('homeBack').click(); }
+    else if (!$('joinAsk').hidden) { /* host deciding on a join request: leave it to the buttons */ }
+    else if (!$('fbBox').hidden) $('fbBox').hidden = true; // back while writing feedback = Cancel (text kept)
+    else if (!$('leaveAsk').hidden) $('leaveAsk').hidden = true; // back while asking = Stay
+    else $('menuBtn').onclick();
+    backArm();
+  });
+  // Full screen (2026-12-08): Android/desktop browsers can hide their bars, but only right after a tap, so we
+  // ask on taps until it's on (a back swipe on Android drops out of full screen; the next tap puts it back).
+  // iPhone can't do this in Safari: there it's "Add to Home Screen" (manifest + apple meta tags in index.html).
+  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  window.addEventListener('pointerup', (e) => {
+    backArm();
+    const el = document.documentElement;
+    if (standalone || document.fullscreenElement || !document.fullscreenEnabled || !el.requestFullscreen) return;
+    if (e.target.closest && e.target.closest('input, textarea')) return; // typing a name/code: leave the keyboard alone
+    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* not allowed here (e.g. inside a frame) */ });
   }, true);
 
   // ---------------------------------------------------------------- Start
@@ -4630,10 +5164,35 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     img.src = 'sprites/' + n + '.png';
     spritesKept.push(img);
   })));
-  // the game starts from the home page once a room is picked (sprites load meanwhile)
-  var spritesReady = Promise.race([preloadSprites(), sleep(6000)]);
   $('home').getBoundingClientRect(); // lay out the hidden spots first...
-  homePage('main');                  // ...then slide the 3 cards in
+  // Loading order (2026-12-08, faster start on phone data):
+  //  1. home screen: only waits (max 1.5s) for what it shows: the title font, the suits / Andy logo, the Join text
+  //  2. room page: its pictures + fonts load in the background meanwhile (roomsReady); tapping a main button before
+  //     they're in waits for them (max 1.5s), so the room cards never pop in half-drawn
+  //  3. game cards (spritesReady) load after the room page's, so they don't slow the menus down
+  // Until step 1 is done only the felt (+ its printed lines / logo) and rail show (html.menuWait hides the rest).
+  const loadPic = (n) => new Promise((done) => { const img = new Image(); img.onload = img.onerror = done; img.src = 'sprites/' + n; spritesKept.push(img); });
+  const loadFont = (f) => document.fonts ? document.fonts.load((f === 'Amatic SC' ? '700 ' : '') + '40px "' + f + '"').catch(() => {}) : Promise.resolve();
+  const roomPics = ['club_checker.jpg', 'picnic_blanket.jpg', 'picnic_shade.jpg', 'saloon_felt.jpg', 'saloon_wood.jpg', 'xmas_quilt.jpg']
+    .concat(ROOMS.map(([id]) => 'room_' + id + (DECK && id === 'vegas' ? '_ut' : '') + '.jpg')); // the room card pictures
+  const roomFonts = ['Fondamento', 'Monoton', 'Permanent Marker', 'Berkshire Swash', 'Amatic SC'];
+  let roomsDone = false;
+  const roomsReady = Promise.all(roomPics.map(loadPic).concat(roomFonts.map(loadFont))).then(() => { roomsDone = true; });
+  // the game starts from the home page once a room is picked (sprites load meanwhile)
+  var spritesReady = Promise.race([roomsReady.then(preloadSprites), sleep(6000)]);
+  const joinLink = /^[A-Z]{4}$/.test((new URLSearchParams(location.search).get('join') || '').toUpperCase());
+  const homeReady = Promise.all([loadFont('Limelight'), checkRejoin()] // the Join card's text (Join / Rejoin ABCD) is settled before the menu shows
+    .concat((DECK ? ['deck_ut_logo_white.png'] : ['S', 'H', 'C', 'D'].map((k) => 'suit_' + k + '_large.png')).map(loadPic))
+    .concat(joinLink ? [roomsReady] : [])); // a ?join link opens straight onto a room page
+  document.documentElement.classList.add('menuWait');
+  let menuShown = false;
+  const showMenus = () => {
+    if (menuShown) return; menuShown = true;
+    document.documentElement.classList.remove('menuWait');
+    const m = $('home').dataset.mode;
+    if (!m || m === 'start') homePage('main'); // ...then slide the 3 cards in (a ?join link already went to Join)
+  };
+  Promise.race([homeReady, sleep(1500)]).then(showMenus);
   // Opened from a host's share link (?join=CODE): go to the Join page with the code in.
   // Name already saved = join at once; first time = type a name, then tap Join.
   const linkCode = (new URLSearchParams(location.search).get('join') || '').toUpperCase();
@@ -4644,6 +5203,21 @@ html[data-theme="picnic"] :is(.rail .badge, .ringTok) { font-size: 5.5cqw; }
     if ($('netName').value.trim()) joinGame();
     else { setNetStatus('Type your name, then tap Join'); $('netName').focus(); }
   }
+  // Sliding menus (baked in 2026-12-08 from the test link): wrap the menus into 2 felt "cards" that slide sideways
+  // (A = title + main buttons, B = room page + Back). The look is in style.css "MENU LOOKS" (html.slideMenus).
+  (function slideMenus() {
+    const home = $('home'), t = $('homeTitle'), pm = $('pgMain'), pr = $('pgRooms'), bk = $('homeBack');
+    if (!home || !t || !pm || !pr || !bk) return;
+    const clip = document.createElement('div'); clip.id = 'feltClip';
+    const a = document.createElement('div'); a.id = 'slideA'; a.className = 'slide';
+    const b = document.createElement('div'); b.id = 'slideB'; b.className = 'slide';
+    home.insertBefore(clip, t);
+    // title screen decor printed into the felt (style.css #feltDeco): divider + bottom row (suits / side lines)
+    const deco = document.createElement('div'); deco.id = 'feltDeco';
+    deco.innerHTML = '<div id="feltDiv"></div><div id="feltRow">' +
+      ['S', 'H', 'C', 'D'].map((k) => `<i style="--s:url(sprites/suit_${k}_large.png)"></i>`).join('') + '</div>';
+    a.append(deco, t, pm); b.append(pr, bk); clip.append(a, b);
+  })();
   window.__champaign = { get state() { return S; }, Engine, act, render, get me() { return ME; }, get net() { return net; } }; // for testing in the console
 })();
 
