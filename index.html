@@ -559,13 +559,13 @@ html[data-theme="vegas"] #emoteBtn { left: max(.2cqw, env(safe-area-inset-left, 
 /* Casino only: its curved gold rail line sits further out, so the button tucks a touch further into the corner to sit centred inside it */
 html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0px)); }
 /* "Leave this game?" (online only), in the room's colours like the Ready button */
-:is(#leaveAsk, #joinAsk) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
+:is(#leaveAsk, #joinAsk, #kickAsk) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 170; width: 72cqw;
   padding: 5cqw; border-radius: 4cqw; text-align: center; background: rgba(0,0,0,.82); border: 2px solid var(--glow); color: var(--glow); }
-:is(#leaveAsk, #joinAsk)[hidden] { display: none; }
-:is(#leaveAsk, #joinAsk) p { margin: 0 0 4cqw; font: 400 6cqw/1.2 var(--vegas); }
-:is(#leaveAsk, #joinAsk) small { font: 3.6cqw/1.3 system-ui, sans-serif; opacity: .8; }
-:is(#leaveAsk, #joinAsk) .textBtn { font-size: 5cqw; margin: 2.5cqw 2cqw; /* room all round: Club's wide font stacks them (2026-12-07) */ background: transparent; color: var(--glow); border-color: var(--glow); }
-#leaveGo.textBtn, #joinYes.textBtn { background: var(--glow); color: #000; }
+:is(#leaveAsk, #joinAsk, #kickAsk)[hidden] { display: none; }
+:is(#leaveAsk, #joinAsk, #kickAsk) p { margin: 0 0 4cqw; font: 400 6cqw/1.2 var(--vegas); }
+:is(#leaveAsk, #joinAsk, #kickAsk) small { font: 3.6cqw/1.3 system-ui, sans-serif; opacity: .8; }
+:is(#leaveAsk, #joinAsk, #kickAsk) .textBtn { font-size: 5cqw; margin: 2.5cqw 2cqw; /* room all round: Club's wide font stacks them (2026-12-07) */ background: transparent; color: var(--glow); border-color: var(--glow); }
+#leaveGo.textBtn, #joinYes.textBtn, #kickYes.textBtn { background: var(--glow); color: #000; }
 #joinYes.textBtn[hidden] { display: none; }
 /* the ☰ menu: 3 stacked buttons, the leaving note under them (2026-12-08) */
 #leaveAsk .textBtn { display: block; width: 100%; margin: 0 0 3cqw; }
@@ -581,7 +581,9 @@ html[data-theme="vegas"] #menuBtn { left: max(.2cqw, env(safe-area-inset-left, 0
 #fbSend.textBtn:disabled { opacity: .5; }
 #fbText { display: block; width: 100%; box-sizing: border-box; margin: 3cqw 0; padding: 2.5cqw; resize: none;
   font: 4cqw/1.35 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.08); border: 1px solid var(--glow); border-radius: 2cqw; }
-#joinAsk { z-index: 210; } /* over the menus too (#home is 200): the host may be back on the room page */
+#joinAsk, #kickAsk { z-index: 210; }
+#netList li.kickable { cursor: pointer; } /* host: tap a player to kick them; a faint ✕ says so */
+#netList li.kickable::after { content: "✕"; margin-left: 2.5cqw; opacity: .4; font-size: .85em; } /* over the menus too (#home is 200): the host may be back on the room page */
 /* Online: a player gone quiet (page closed / phone locked 20s+) = their badge softly pulses; at 60s a bot takes their seat (ui.js away players) */
 :is(.rail.away .badge, .ringTok.away) { animation: awayPulse 1.6s ease-in-out infinite; }
 @keyframes awayPulse { 50% { opacity: .25; } }
@@ -1103,6 +1105,11 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       <button id="fbOpen" class="textBtn">Send feedback</button>
       <button id="leaveGo" class="textBtn">Leave game</button>
       <small id="leaveWhy">You'll drop out of the online game.</small>
+    </div>
+    <div id="kickAsk" hidden><!-- host: tap a player in the lobby list to remove them (ui.js "Kick") -->
+      <p><span id="kickAskText"></span><br><small>They can't rejoin this game.</small></p>
+      <button id="kickNo" class="textBtn">Cancel</button>
+      <button id="kickYes" class="textBtn">Kick</button>
     </div>
     <div id="fbBox" hidden><!-- feedback: a bug or an idea, saved to Firebase feedback/ (ui.js "Feedback") -->
       <p>Send feedback</p>
@@ -1836,7 +1843,48 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // '/key' = one child changed (data null = deleted). Reconnects by itself; after a
   // reconnect the whole thing arrives again at '/'. Returns a stop function.
   // The 1-hour pass runs out mid-game: the database says "auth_revoked", so renew and reopen.
+  //
+  // ONE live line per game round (2026-12-08 fix): browsers only keep ~6 connections open per site, and every
+  // listen is one that stays open. With a line each for log/inbox, here, emote, carve, doodle + the lobby's
+  // vote/lobby/meta, a phone went over 6, so its moves and "I'm here" stamps queued forever (the host never got
+  // a guest's cards and saw them as away). Listens under games/CODE/rN/<child> now share one line on rN and
+  // each gets only its own child's updates, in the same form as before.
+  const hubs = {};
   function listen(path, onChange, onState) {
+    const m = /^(games\/[A-Z]{4}\/r\d+)\/([^/]+)$/.exec(path);
+    if (!m) return listenRaw(path, onChange, onState);
+    const base = m[1], sub = { child: m[2], onChange, onState };
+    let hub = hubs[base];
+    if (!hub) {
+      hub = hubs[base] = { subs: new Set(), stop: null, t: 0 };
+      hub.send = (s, p, d, patch) => { try { s.onChange(p, d, patch); } catch (e) { /* ignore */ } };
+      hub.dispatch = (p, d, patch) => hub.subs.forEach((s) => {
+        const c = '/' + s.child;
+        if (p === '/') {
+          if (!patch) hub.send(s, '/', d && typeof d === 'object' ? (d[s.child] === undefined ? null : d[s.child]) : null, false);
+          else if (d) for (const [k, v] of Object.entries(d)) { // patch keys may be 'child' or 'child/deeper'
+            const seg = k.split('/')[0];
+            if (seg === s.child) hub.send(s, k === seg ? '/' : k.slice(seg.length), v, false);
+          }
+        } else if (p === c) hub.send(s, '/', d, patch);
+        else if (p.startsWith(c + '/')) hub.send(s, p.slice(c.length), d, patch);
+      });
+      hub.restart = () => { // (re)open shortly, so listens added together share one start; a late one reopens it
+        clearTimeout(hub.t);
+        hub.t = setTimeout(() => {
+          if (hub.stop) hub.stop();
+          hub.stop = listenRaw(base, hub.dispatch, (ok) => hub.subs.forEach((s) => { if (s.onState) s.onState(ok); }));
+        }, 0);
+      };
+    }
+    hub.subs.add(sub);
+    hub.restart(); // a new listener needs the full snapshot ('/'), which comes when the line opens
+    return () => {
+      if (!hub.subs.delete(sub)) return;
+      if (!hub.subs.size) { clearTimeout(hub.t); if (hub.stop) hub.stop(); if (hubs[base] === hub) delete hubs[base]; }
+    };
+  }
+  function listenRaw(path, onChange, onState) {
     let es = null, stopped = false;
     const handle = (e) => { try { const d = JSON.parse(e.data); if (d) onChange(d.path, d.data, e.type === 'patch'); } catch (err) { /* ignore */ } };
     const open = async () => {
@@ -4468,6 +4516,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       const li = document.createElement('li');
       const b = document.createElement('i'); b.className = 'vbadge'; b.textContent = initials(j.name);
       li.append(b, document.createTextNode(j.name + (j.id === Net.myId ? ' (you)' : '')));
+      if (hosting && j.id !== Net.myId) { li.classList.add('kickable'); li.onclick = () => askKick(j); }
       list.appendChild(li);
     }
     if (!net) setNetStatus(mode === 'join' ? 'Type the code from the host' : '');
@@ -4553,7 +4602,28 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     ME = 0;
     showLobby();
   }
-  // games/CODE/lobby = { joins: {<id>: {id, name, at}}, vote: {<id>: {room, name}}, want: {<id>: round} }
+  // ---- Kick (2026-12-08): the host taps a player in the lobby list → "Kick NAME?" → games/CODE/lobby/kick/<id>.
+  // The kicked phone sees it, leaves and can't rejoin this game; if they had a seat in a game that's going,
+  // a bot takes it (shows its seat number).
+  function askKick(j) {
+    $('kickAskText').textContent = 'Kick ' + j.name + '?';
+    $('kickAsk').hidden = false;
+    $('kickYes').onclick = () => {
+      $('kickAsk').hidden = true;
+      if (!net || net.mode !== 'host') return;
+      Net.put('games/' + net.code + '/lobby/kick/' + j.id, Net.SERVER_TIME).catch(netTrouble);
+      const seat = net.meta && net.meta.players ? net.meta.players.findIndex((p) => p.id === j.id) : -1;
+      if (seat >= 0 && S && S.phase !== 'over' && S.players[seat] && !S.players[seat].isBot && hostApply(ME, { type: 'botify', seat }).ok) { render(); scheduleBot(); }
+    };
+  }
+  $('kickNo').onclick = () => { $('kickAsk').hidden = true; };
+  function kickedOut() {
+    try { localStorage.removeItem(GUEST_KEY); } catch (e) { /* ignore */ }
+    setRejoin(null);
+    if (homeOpen) { netLeave(); homePage('main'); } else openHome();
+    netToast('The host removed you from this game.', 5000);
+  }
+  // games/CODE/lobby = { joins: {<id>: {id, name, at}}, vote: {<id>: {room, name}}, want: {<id>: round}, kick: {<id>: time} }
   // One live connection for all of it (phones only keep a few open at once).
   function listenLobby(code) {
     net.lobby = {};
@@ -4566,8 +4636,10 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
         for (const k of keys.slice(0, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {};
         if (data === null) delete o[keys[keys.length - 1]]; else o[keys[keys.length - 1]] = data;
       }
-      // who's in: in the order they joined (the host first), up to the seat limit
-      const all = Object.values(net.lobby.joins || {}).filter((j) => j && j.id);
+      const kicked = net.lobby.kick || {};
+      if (net.mode === 'guest' && kicked[Net.myId]) { kickedOut(); return; } // the host removed me
+      // who's in: in the order they joined (the host first), up to the seat limit (kicked players left out)
+      const all = Object.values(net.lobby.joins || {}).filter((j) => j && j.id && !kicked[j.id]);
       const newest = Math.max(0, ...all.map((j) => j.at || 0));
       net.joins = all.filter((j) => (j.at || 0) >= newest - JOIN_FRESH) // only phones still here (see JOIN_BEAT)
         .sort((a, b) => (a.at || 0) - (b.at || 0)) // (no seat limit here: the host's deal takes the first 4 let in)
