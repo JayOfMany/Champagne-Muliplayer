@@ -1119,22 +1119,6 @@ html.slideMenus #home :is(#pgMain > .hcard, #homeBack, #homeFull, #pickText, #ne
 html.slideMenus #home:is([data-mode="solo"], [data-mode="host"], [data-mode="join"], [data-mode="switch"]) #pgRooms :is(.hcard, .pick) { transition-delay: calc(.45s + var(--i, 0) * .07s); } /* room cards glide up once the felt card has swung in */
 html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !important; }
 
-/* 🐜 ant test sliders (ui.js ANT_TWEAKS): Picnic only, bottom-left */
-#antTweakBtn { display: none; position: fixed; left: 8px; bottom: 8px; z-index: 190; width: 40px; height: 40px; border-radius: 50%;
-  border: 0; background: rgba(255,255,255,.85); font-size: 20px; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
-html[data-theme="picnic"] #antTweakBtn { display: block; }
-#antTweaks { display: none; position: fixed; left: 8px; bottom: 56px; z-index: 191; width: min(300px, 86vw); max-height: 70vh; overflow: auto;
-  background: rgba(255,255,255,.95); color: #222; border-radius: 10px; padding: 8px 12px; font: 13px sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-#antTweaks.open { display: block; }
-#antTweaks .hd { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 15px; }
-#antTweaks h4 { margin: 8px 0 2px; font-size: 12px; text-transform: uppercase; color: #777; }
-#antTweaks label { display: block; margin: 4px 0; }
-#antTweaks label b { float: right; }
-#antTweaks input { width: 100%; }
-#antTweaks .ft { display: flex; gap: 8px; margin-top: 8px; }
-#antTweaks button { font: inherit; padding: 4px 10px; }
-#antTweaks textarea { width: 100%; height: 5em; margin-top: 8px; font: 11px monospace; }
-
 </style>
 
   <main id="table">
@@ -4463,10 +4447,10 @@ html[data-theme="picnic"] #antTweakBtn { display: block; }
   // carries it off to another corner. It re-plans often, so cards that move (deal, plays) are avoided too. If a card
   // still lands on it, it's under it (the ants' layer is the first thing in #world). This phone only (not sent online).
   const ANT_CELL = 8; // path grid square (px)
-  // tunables (TEST: the 🐜 sliders in the Picnic change these and save them on this phone)
+  // tunables (the user's picks from the old 🐜 test sliders, removed 2026-12-08 for the live upload)
   const ANT_DEF = { size: 1.5, crumb: 1.2, speed: 20, run: 1.25, wait: 700, pause: 350, gap: 9, spread: 8, wobble: 0.1, turn: 9, legs: 80, max: 12 }; // user's slider picks 2026-12-08 (max 4 → 12: safe on phones, each ant re-plans its path ~2.5×/s)
   const AP = Object.assign({}, ANT_DEF);
-  try { Object.assign(AP, JSON.parse(localStorage.getItem('champaign.antTweaks2') || '{}')); } catch (e) { /* ignore */ }
+  try { localStorage.removeItem('champaign.antTweaks'); localStorage.removeItem('champaign.antTweaks2'); } catch (e) { /* ignore */ } // old slider saves
   const antOn = () => document.documentElement.dataset.theme === 'picnic';
   // facing up, after the user's ink-drawing reference (2026-12-08): small round head, long elbowed feelers, thin
   // waist, big round rear, six thin legs with knees. Legs walk in two "tripods" that take turns (legA / legB).
@@ -4561,25 +4545,27 @@ html[data-theme="picnic"] #antTweakBtn { display: block; }
     }
     return out;
   }
-  function dropCrumb(x, y) {
+  // x, y = table pixels. seed = makes the crumb's shape, corners and timing the same on every phone (online).
+  function dropCrumb(x, y, seed) {
     if (ants.length >= AP.max) return;
+    const rnd = Net.seededRng(seed);
     const crumb = document.createElement('i');
     crumb.className = 'crumb';
     crumb.innerHTML = '<b></b>';
     const bread = crumb.firstChild; // the shaped bread (the outer one holds the shadow)
     // a torn little piece of flatbread: a rough, uneven outline every time
-    const n = 14, o = Math.random() * 6.28, poly = [];
-    for (let k = 0; k < n; k++) { const ang = o + k / n * 6.28, r = 28 + Math.random() * 22; poly.push((50 + Math.cos(ang) * r).toFixed(0) + '% ' + (50 + Math.sin(ang) * r).toFixed(0) + '%'); }
+    const n = 14, o = rnd() * 6.28, poly = [];
+    for (let k = 0; k < n; k++) { const ang = o + k / n * 6.28, r = 28 + rnd() * 22; poly.push((50 + Math.cos(ang) * r).toFixed(0) + '% ' + (50 + Math.sin(ang) * r).toFixed(0) + '%'); }
     bread.style.clipPath = 'polygon(' + poly.join(',') + ')';
     // toasted, porous inside (after the user's crumb photo): dark holes + light bits scattered at random
-    const spot = (c, s) => 'radial-gradient(circle at ' + (20 + Math.random() * 60).toFixed(0) + '% ' + (20 + Math.random() * 60).toFixed(0) + '%, ' + c + ' 0 ' + s + '%, transparent ' + (s + 5) + '%)';
-    const pores = []; for (let k = 0; k < 12; k++) pores.push(spot('#86501f', 2 + Math.random() * 3)); for (let k = 0; k < 9; k++) pores.push(spot('#ebb978', 1.5 + Math.random() * 3));
+    const spot = (c, s) => 'radial-gradient(circle at ' + (20 + rnd() * 60).toFixed(0) + '% ' + (20 + rnd() * 60).toFixed(0) + '%, ' + c + ' 0 ' + s + '%, transparent ' + (s + 5) + '%)';
+    const pores = []; for (let k = 0; k < 12; k++) pores.push(spot('#86501f', 2 + rnd() * 3)); for (let k = 0; k < 9; k++) pores.push(spot('#ebb978', 1.5 + rnd() * 3));
     bread.style.backgroundImage = pores.join(',') + ',radial-gradient(circle at 45% 40%, #d79a55, #c4843f 60%, #a5672c 90%)';
-    crumb.style.setProperty('--r', Math.round(Math.random() * 360) + 'deg');
+    crumb.style.setProperty('--r', Math.round(rnd() * 360) + 'deg');
     crumb.style.translate = x + 'px ' + y + 'px';
     antLayer().appendChild(crumb);
     const t = $('table'), W = t.clientWidth, H = t.clientHeight, gr = antGrid(W, H);
-    const kIn = Math.floor(Math.random() * 4), kOut = (kIn + 1 + Math.floor(Math.random() * 3)) % 4; // in and out by different corners
+    const kIn = Math.floor(rnd() * 4), kOut = (kIn + 1 + Math.floor(rnd() * 3)) % 4; // in and out by different corners
     const start = antCorner(kIn, W, H, gr);
     const el = document.createElement('div');
     el.className = 'ant';
@@ -4587,7 +4573,7 @@ html[data-theme="picnic"] #antTweakBtn { display: block; }
     el.style.visibility = 'hidden';
     antLayer().appendChild(el);
     ants.push({ el, crumb, x: start.x, y: start.y, path: null, step: 0, plan: 0, goal: { x, y }, kOut, exit: null, phase: 'wait',
-      until: performance.now() + AP.wait * (1 + Math.random()), speed: W * AP.speed / 100 * (0.9 + Math.random() * 0.2), wob: Math.random() * 6, last: performance.now(), ang: null });
+      until: performance.now() + AP.wait * (1 + rnd()), speed: W * AP.speed / 100 * (0.9 + rnd() * 0.2), wob: rnd() * 6, last: performance.now(), ang: null });
     if (!antRaf) antRaf = requestAnimationFrame(antTick);
   }
   function antTick(now) {
@@ -4640,48 +4626,21 @@ html[data-theme="picnic"] #antTweakBtn { display: block; }
   $('table').addEventListener('pointerup', (e) => {
     const tp = antTap; antTap = null;
     if (!tp || !antOn() || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 10 || performance.now() - tp.t > 500) return; // a tap, not a drag
-    const r = $('table').getBoundingClientRect();
-    dropCrumb(e.clientX - r.left, e.clientY - r.top);
+    const r = $('table').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (ants.length >= AP.max) return;
+    const seed = Math.floor(Math.random() * 1e9);
+    dropCrumb(x, y, seed);
+    // online: everyone gets the same crumb (same spot on the table as carvings use: a share of its width/height)
+    if (net && net.base) Net.post(net.base + '/crumb', { by: Net.myId, x: +(x / r.width).toFixed(4), y: +(y / r.height).toFixed(4), s: seed }).catch(() => {});
   });
-  // ---- 🐜 test sliders (Picnic only). A button bottom-left opens a panel; changes apply at once and are saved on this
-  // phone. "Copy" puts the numbers on the clipboard to paste to Claude. ANT_TWEAKS = false removes the button.
-  const ANT_TWEAKS = true;
+  function crumbFromNet(d) { // someone else's crumb (Picnic only; a crumb already there when we join is skipped)
+    if (!d || d.by === Net.myId || !antOn() || typeof d.x !== 'number' || typeof d.y !== 'number') return;
+    const t = $('table');
+    dropCrumb(d.x * t.clientWidth, d.y * t.clientHeight, d.s >>> 0);
+  }
   const antCss = () => { const s = document.documentElement.style; s.setProperty('--antK', AP.size); s.setProperty('--crumbK', AP.crumb); s.setProperty('--antLegMs', AP.legs + 'ms'); };
   antCss();
-  if (ANT_TWEAKS) {
-    const ROWS = [['Ant', 'size', 'Ant size (×)', 0.4, 3, 0.05], ['Ant', 'speed', 'Walk speed', 4, 60, 1], ['Ant', 'run', 'Run-off speed (× walk)', 1, 3, 0.05],
-      ['Ant', 'legs', 'Leg step (ms, lower = faster)', 40, 300, 5], ['Ant', 'wobble', 'Wobble', 0, 0.6, 0.01],
-      ['Path', 'gap', 'Space kept from cards (px)', 0, 40, 1], ['Path', 'spread', 'Corner spread (% of edge)', 2, 60, 1], ['Path', 'turn', 'Turn quickness', 3, 40, 1],
-      ['Timing', 'wait', 'Wait before ant comes (ms)', 0, 3000, 50], ['Timing', 'pause', 'Pause at crumb (ms)', 0, 2000, 50],
-      ['Crumb', 'crumb', 'Crumb size (×)', 0.4, 3, 0.05], ['Crumb', 'max', 'Max crumbs at once', 1, 20, 1]];
-    const btn = document.createElement('button'), box = document.createElement('div');
-    btn.id = 'antTweakBtn'; btn.textContent = '🐜'; box.id = 'antTweaks';
-    let html = '', sec = '';
-    ROWS.forEach(([s, k, name, mn, mx, st]) => {
-      if (s !== sec) { html += '<h4>' + s + '</h4>'; sec = s; }
-      html += '<label>' + name + ' <b data-o="' + k + '"></b><input type="range" data-k="' + k + '" min="' + mn + '" max="' + mx + '" step="' + st + '"></label>';
-    });
-    box.innerHTML = '<div class="hd">Ant tweaks <button data-x>✕</button></div>' + html + '<div class="ft"><button data-copy>Copy settings</button><button data-reset>Reset</button></div>';
-    const sync = () => box.querySelectorAll('input').forEach((i) => { i.value = AP[i.dataset.k]; box.querySelector('[data-o="' + i.dataset.k + '"]').textContent = AP[i.dataset.k]; });
-    const save = () => { try { localStorage.setItem('champaign.antTweaks2', JSON.stringify(AP)); } catch (e) { /* ignore */ } antCss(); };
-    box.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return; AP[k] = +e.target.value; box.querySelector('[data-o="' + k + '"]').textContent = AP[k]; save(); });
-    box.addEventListener('click', (e) => {
-      if (e.target.dataset.x !== undefined) box.classList.remove('open');
-      if (e.target.dataset.reset !== undefined) { Object.assign(AP, ANT_DEF); sync(); save(); }
-      if (e.target.dataset.copy !== undefined) {
-        const txt = 'Ant settings: ' + JSON.stringify(AP);
-        // the old way first (works in more places, e.g. the app's browser pane), then the new one; the text also shows in the panel to copy by hand
-        const ta = box.querySelector('textarea') || box.appendChild(document.createElement('textarea'));
-        ta.value = txt; ta.readOnly = true; ta.select();
-        let ok = false; try { ok = document.execCommand('copy'); } catch (err) { /* ignore */ }
-        if (!ok && navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { e.target.textContent = 'Copied!'; }, () => { e.target.textContent = 'Copy the text below'; });
-        e.target.textContent = ok ? 'Copied!' : 'Copy the text below';
-        setTimeout(() => { e.target.textContent = 'Copy settings'; }, 1500);
-      }
-    });
-    btn.onclick = () => { sync(); box.classList.toggle('open'); };
-    document.body.append(btn, box);
-  }
+
   // ---------------------------------------------------------------- Online play
   // (network details: js/net.js). Every phone builds the same deck from the host's seed and
   // plays the same numbered list of moves, which only the host writes:
@@ -5310,6 +5269,14 @@ html[data-theme="picnic"] #antTweakBtn { display: block; }
       else if (!p.slice(1).includes('/') && data) add(p.slice(1), data);
     }));
     net.stops.push(emoteListen());
+    { // Picnic crumbs from the others (only new ones: old crumbs were eaten long ago)
+      let first = true;
+      const seen = new Set();
+      net.stops.push(Net.listen(net.base + '/crumb', (p, data) => {
+        if (p === '/') { if (data) Object.entries(data).forEach(([k, d]) => { if (!seen.has(k)) { seen.add(k); if (!first) crumbFromNet(d); } }); first = false; }
+        else if (!p.slice(1).includes('/') && data && !seen.has(p.slice(1))) { seen.add(p.slice(1)); crumbFromNet(data); }
+      }));
+    }
     hereStart(); // who's actually on the page (away players pulse, then a bot takes over)
     { // Club doodles from the others (each arrives once; ones already there when we join are drawn too)
       const seen = new Set();
@@ -5738,7 +5705,7 @@ html[data-theme="picnic"] #antTweakBtn { display: block; }
       ['S', 'H', 'C', 'D'].map((k) => `<i style="--s:url(sprites/suit_${k}_large.png)"></i>`).join('') + '</div>';
     a.append(deco, t, pm); b.append(pr, bk); if (fs) b.append(fs); clip.append(a, b);
   })();
-  window.__champaign = { get state() { return S; }, Engine, act, render, wipeBurned, ants, antPath, antGrid, get me() { return ME; }, get net() { return net; } }; // for testing in the console
+  window.__champaign = { get state() { return S; }, Engine, act, render, wipeBurned, get me() { return ME; }, get net() { return net; } }; // for testing in the console
 })();
 
 </script>
