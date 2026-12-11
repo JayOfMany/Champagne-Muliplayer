@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="sprites/icon_180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Champagne">
 <meta name="theme-color" content="#5e1b22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,16 +15,24 @@
 <script>try { var ut = /[?&]deck=ut\b/i.test(location.search) || localStorage.getItem('champaign.deck') === 'ut';
   (ut ? ['deck_ut_logo_white'] : ['suit_S_large', 'suit_H_large', 'suit_C_large', 'suit_D_large']).forEach(function (n) {
     var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = 'sprites/' + n + '.png'; document.head.appendChild(l); }); } catch (e) {}</script>
-<title>Champaign</title>
+<title>Champagne</title>
 <style>
 /* Fonts (Limelight, Fondamento, Monoton, Permanent Marker, Berkshire Swash, Amatic SC bold) are linked in the page's <head>
    (index.html + build-phone.ps1), not @import-ed here: they start loading sooner (2026-12-08). */
-/* Champaign — portrait phone table (layout from the mockup).
+/* Champagne — portrait phone table (layout from the mockup).
    Everything is sized from the table box: cqw = % of table width, cqh = % of table height. */
 /* Room kept at the top for the phone's status bar / camera (2026-12-08). In full screen (Android tap) the status bar
    is gone and the corners are clear, but the phone still reports the camera cutout, which pushed the top buttons down. */
 :root { --safeTop: env(safe-area-inset-top, 0px); }
 :root:fullscreen { --safeTop: 0px; }
+/* iPhone Home Screen app (2026-12-10, html.iosApp set in ui.js): iOS 26 lays frosted glass over whatever is under the
+   clock bar. So nothing is: the page starts below the bar, and the strip under it is the page background =
+   the bar colour (ui.js barColor), solid, so the glass has nothing to blur. */
+html.iosApp { --safeTop: 0px; }
+html.iosApp body { padding-top: env(safe-area-inset-top, 0px); }
+/* ...and the same at the bottom (2026-12-10): a solid strip over the home-bar area, so the screen's rounded
+   corners only cut plain colour, not the table's rail and gold lines */
+html.iosApp body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 :root {
   --table: #314747;   /* same green as the Godot ColorRect */
   --gold: #ffd54a;
@@ -1215,7 +1223,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   </main>
 
 <script>
-// Champaign rules engine.
+// Champagne rules engine.
 // Pure game logic: no drawing, no timers. The page (ui.js) and, later, the
 // multiplayer server both use this same file, so the rules live in one place.
 //
@@ -1292,7 +1300,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   function newGame(playerDefs, rng, opts) {
     rng = rng || Math.random;
     if (playerDefs.length < MIN_PLAYERS || playerDefs.length > MAX_PLAYERS) {
-      throw new Error('Champaign needs ' + MIN_PLAYERS + '-' + MAX_PLAYERS + ' players');
+      throw new Error('Champagne needs ' + MIN_PLAYERS + '-' + MAX_PLAYERS + ' players');
     }
     const deck = buildDeck(rng);
     const players = playerDefs.map((d, i) => ({
@@ -1824,7 +1832,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   else root.Engine = Engine;
 })(this);
 
-// Champaign online play: the link to the Firebase Realtime Database.
+// Champagne online play: the link to the Firebase Realtime Database.
 // Talks to it over plain web requests (no Firebase library needed). Everything
 // network-related lives in this file, so it can be swapped for another service
 // later without touching the game or the drawing code.
@@ -1986,7 +1994,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   root.Net = { get, put, post, del, listen, count, ready, seededRng, newCode, get myId() { return uid; }, SERVER_TIME: { '.sv': 'timestamp' } };
 })(this);
 
-// Champaign page: draws the game and sends taps/swipes to the engine.
+// Champagne page: draws the game and sends taps/swipes to the engine.
 // Everything is drawn from Engine.viewFor(state, ME), i.e. only what this
 // player is allowed to see — so swapping local bots for online friends later
 // only changes where the view comes from, not this drawing code.
@@ -5019,9 +5027,13 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
         .sort((a, b) => (a.at || 0) - (b.at || 0)) // (no seat limit here: the host's deal takes the first 4 let in)
         .map((j) => ({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) }));
       if (net.mode === 'host') { // ping (page hidden only) when someone new joins my table; the first list is just remembered
-        const fresh = net.pingSeen ? net.joins.filter((j) => j.id !== Net.myId && !net.pingSeen.has(j.id)) : [];
-        net.pingSeen = new Set(net.joins.map((j) => j.id));
-        if (fresh.length) ping(fresh.map((j) => j.name).join(', ') + ' joined your table');
+        // 2026-12-10 fix: a phone that closed the app doesn't always get to delete its join, so when it comes back it was
+        // still "in". So also ping when its stamp jumps by more than 1.5 beats (it was gone: missed a beat).
+        const stamps = net.lobby.joins || {}, atOf = (id) => (stamps[id] && stamps[id].at) || 0;
+        const fresh = net.pingSeen ? net.joins.filter((j) => j.id !== Net.myId &&
+          (!net.pingSeen.has(j.id) || atOf(j.id) - net.pingSeen.get(j.id) > JOIN_BEAT * 1.5)) : [];
+        net.pingSeen = new Map(net.joins.map((j) => [j.id, atOf(j.id)]));
+        if (fresh.length) ping(fresh.map((j) => j.name).join(', ') + ' joined your game');
       }
       net.votes = net.lobby.vote || {};
       drawVotes();
@@ -5335,8 +5347,8 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     if (!net) return;
     const url = location.origin + location.pathname + '?join=' + net.code, b = $('netShareBtn');
     const said = (t) => { b.textContent = t; setTimeout(() => { b.textContent = 'Share link'; }, 2000); };
-    if (navigator.share) { try { await navigator.share({ title: 'Champagne', text: 'Join my Champagne game', url }); } catch (e) { /* closed */ } return; }
-    try { await navigator.clipboard.writeText(url); said('Copied!'); }
+    if (navigator.share) { try { await navigator.share({ title: 'Champagne', text: 'Champagne?', url }); } catch (e) { /* closed */ } return; } // message: user's wording 2026-12-10
+    try { await navigator.clipboard.writeText('Champagne? ' + url); said('Copied!'); }
     catch (e) { setNetStatus(url); }
   };
 
@@ -5648,6 +5660,8 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   // 512px tiles and the tile edges showed as thin lines across the table. style.css swaps in a plain grain on html.ios.
   const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   document.documentElement.classList.toggle('ios', IS_IOS);
+  // opened from the iPhone Home Screen icon: start the page below the clock bar (style.css html.iosApp)
+  document.documentElement.classList.toggle('iosApp', IS_IOS && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches));
 
   // Keep the screen awake (2026-12-10, Wake Lock API): in any game (solo too), and all the time on the host's phone
   // while it hosts (the host's phone runs the game: if it locks, everyone freezes). Phones drop the lock when the page
