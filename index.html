@@ -29,7 +29,8 @@
    clock bar. So nothing is: the page starts below the bar, and the strip under it is the page background =
    the bar colour (ui.js barColor), solid, so the glass has nothing to blur. */
 html.iosApp { --safeTop: 0px; }
-html.iosApp body { padding-top: env(safe-area-inset-top, 0px); }
+/* + 40px: iOS 26's blur fades on ~40pt BELOW the clock bar too (other web apps' findings, 2026-12-10) */
+html.iosApp body { padding-top: calc(env(safe-area-inset-top, 0px) + 40px); }
 /* ...and the same at the bottom (2026-12-10): a solid strip over the home-bar area, so the screen's rounded
    corners only cut plain colour, not the table's rail and gold lines */
 html.iosApp body { padding-bottom: env(safe-area-inset-bottom, 0px); }
