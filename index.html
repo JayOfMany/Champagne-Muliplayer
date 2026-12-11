@@ -466,6 +466,13 @@ html.railTex:not([data-deck="ut"])[data-theme="vegas"] {
 .nameRow input { flex: 1; }
 .joinRow { display: flex; gap: 2.5cqw; margin-top: 2cqw; }
 #home[data-page="host"] .joinRow, #home.joined .joinRow { display: none; }
+/* Saved tables (2026-12-10): tables this phone joined before, one tap = join. ✕ = forget it. */
+#netTables { display: flex; flex-direction: column; gap: 1.6cqw; margin-top: 2.4cqw; }
+#netTables:empty, #home[data-page="host"] #netTables, #home.joined #netTables { display: none; }
+#netTables .tableBtn { position: relative; font: 400 4.4cqw/1 var(--vegas); color: #5e1b22; background: rgba(94,27,34,.07);
+  border: 1.5px solid #c9a45a; border-radius: 2cqw; padding: 2.4cqw 9cqw 2.4cqw 3cqw; text-align: left; cursor: pointer; }
+#netTables .tableBtn i { position: absolute; right: 0; top: 0; bottom: 0; width: 8cqw; display: grid; place-items: center;
+  font: 400 3.6cqw/1 system-ui, sans-serif; font-style: normal; color: rgba(94,27,34,.55); }
 #netCode { flex: 1; text-transform: uppercase; letter-spacing: .3em; text-align: center; font-family: var(--vegas) !important; }
 .goldBtn { font: 400 4.6cqw/1 var(--vegas); padding: 1.6cqw 5cqw; border-radius: 999px; cursor: pointer;
   border: 0; background: #c9a45a; color: #3a0f14; box-shadow: 0 .7cqw 0 rgba(60,25,10,.45); }
@@ -1204,6 +1211,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
             <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
             <button id="netJoinBtn" class="goldBtn">Join</button>
           </div>
+          <div id="netTables"></div>
           <div id="netStatus"></div>
           <ol id="netList"></ol>
           <div class="goRow">
@@ -4875,9 +4883,42 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       if (hosting && j.id !== Net.myId) { li.classList.add('kickable'); b.onclick = () => askKick(j); } // tap their icon
       list.appendChild(li);
     }
-    if (!net) setNetStatus(mode === 'join' ? 'Type the code from the host' : '');
+    drawTables();
+    if (!net) setNetStatus(mode === 'join' ? (tablesGet().length ? 'Tap a table, or type a code' : 'Type the code from the host') : '');
     else if (hosting) setNetStatus(net.round ? 'Playing. Code' : 'Friends join with code', net.code);
+    // open tables (2026-12-10): the host's app isn't open → you wait at their table; they see you when they open it
+    else if (net.hostId && net.lobby && net.lobby.joins && !(net.joins || []).some((j) => j.id === net.hostId)) setNetStatus((net.hostName || 'The host') + ' is away. Waiting at the table', net.code);
     else setNetStatus(net.round && !net.idle ? 'Playing in game' : 'Joined! Waiting for the host…', net.code);
+  }
+  // ---- Saved tables (2026-12-10): every table this phone joins as a guest is kept (newest first, 6 max) and shown
+  // on the Join page as "NAME's table": one tap = join, no code to type. The name = the host's, learned from the
+  // table's join list while they're there. Saved on this phone only (an iPhone icon re-add wipes it).
+  const TABLES_KEY = 'champaign.tables', TABLES_MAX = 6;
+  function tablesGet() {
+    try { const a = JSON.parse(localStorage.getItem(TABLES_KEY) || '[]'); return Array.isArray(a) ? a.filter((t) => t && /^[A-Z]{4}$/.test(t.code)) : []; } catch (e) { return []; }
+  }
+  function tableSave(code, name) {
+    const all = tablesGet(), old = all.find((t) => t.code === code);
+    const list = [{ code, name: name || (old && old.name) || '', at: Date.now() }].concat(all.filter((t) => t.code !== code));
+    try { localStorage.setItem(TABLES_KEY, JSON.stringify(list.slice(0, TABLES_MAX))); } catch (e) { /* ignore */ }
+  }
+  function tableForget(code) {
+    try { localStorage.setItem(TABLES_KEY, JSON.stringify(tablesGet().filter((t) => t.code !== code))); } catch (e) { /* ignore */ }
+  }
+  function drawTables() {
+    const box = $('netTables');
+    box.innerHTML = '';
+    if (net) return; // already at a table
+    for (const t of tablesGet()) {
+      const b = document.createElement('button');
+      b.className = 'tableBtn';
+      b.textContent = t.name ? t.name + "'s table" : 'Table ' + t.code;
+      b.onclick = () => { $('netCode').value = t.code; joinGame(); };
+      const x = document.createElement('i'); x.textContent = '✕'; x.title = 'Forget this table';
+      x.onclick = (e) => { e.stopPropagation(); tableForget(t.code); showLobby(); };
+      b.appendChild(x);
+      box.appendChild(b);
+    }
   }
   // Room votes: games/CODE/vote/<id> = {room, name}. Everyone's initials show beside the room they picked.
   function listenVotes(code) {
@@ -5030,6 +5071,10 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       net.joins = all.filter((j) => (j.at || 0) >= newest - JOIN_FRESH) // only phones still here (see JOIN_BEAT)
         .sort((a, b) => (a.at || 0) - (b.at || 0)) // (no seat limit here: the host's deal takes the first 4 let in)
         .map((j) => ({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) }));
+      if (net.mode === 'guest' && net.hostId) { // learn the host's name for the saved table ("Jay's table")
+        const h = (net.lobby.joins || {})[net.hostId], hn = h && h.name ? String(h.name).slice(0, 12) : '';
+        if (hn && hn !== net.hostName) { net.hostName = hn; tableSave(net.code, hn); }
+      }
       if (net.mode === 'host') { // ping (page hidden only) when someone new joins my table; the first list is just remembered
         // 2026-12-10 fix: a phone that closed the app doesn't always get to delete its join, so when it comes back it was
         // still "in". So also ping when its stamp jumps by more than 1.5 beats (it was gone: missed a beat).
@@ -5127,7 +5172,12 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       const old = hostSaved();
       if (old) { // the game I was hosting: still mine? then go back into it
         await Net.ready();
-        const m = await Net.get('games/' + old + '/meta').catch(() => null);
+        // 2026-12-10: a dropped connection (iPhone just back from the background) used to count as "game gone" and
+        // made a new code. Now a failed check is tried 3 times (1s apart) before giving up on the old code.
+        let m = null;
+        for (let k = 0; k < 3; k++) {
+          try { m = await Net.get('games/' + old + '/meta'); break; } catch (e) { await new Promise((r) => setTimeout(r, 1000)); }
+        }
         if ($('home').dataset.mode !== 'host') return;
         if (m && m.host === Net.myId) { await resumeHost(old, m); return; }
       }
@@ -5179,8 +5229,10 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       return;
     }
     net = { mode: 'guest', code, round: 0, joins: [], stops: [], lobbyStops: [] };
+    net.hostId = meta.host; net.hostName = (tablesGet().find((t) => t.code === code) || {}).name || '';
     try { await putJoin(); joinBeat(); } catch (e) { netTrouble(); return; }
     guestSave(code); // for the Rejoin card
+    tableSave(code); // for the saved tables list
     if (pendingVote) castVote(pendingVote); // a room tapped before joining
     const onMeta = (m) => {
       if (!net || net.mode !== 'guest' || !m) return;
