@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="sprites/icon_180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Champagne">
 <meta name="theme-color" content="#5e1b22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -96,6 +96,12 @@ html.clubDoodle[data-theme="neon"] {
 #feltLight { position: absolute; inset: 0; transition: scale .65s cubic-bezier(.6,0,.3,1); background: var(--floor); }
 #felt::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background-image: var(--grain); background-size: 200px 200px; mix-blend-mode: overlay; opacity: var(--grainOp); }
+/* iPhone (2026-12-10): the overlay blend above showed as thin tile lines on the Casino felt. Plain grain instead:
+   dark + light specks with their own see-through, no blend (html.ios set in ui.js). */
+html.ios[data-theme="vegas"] #felt::after { mix-blend-mode: normal; opacity: .4; background-size: 200px 200px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.1 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -1.1 0 0 0 .5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 #table.zoomed #feltLight { scale: var(--zoom); }
 #roomShade, #roomLight { position: absolute; inset: 0; pointer-events: none; z-index: 70;
   transition: scale .65s cubic-bezier(.6,0,.3,1); }
@@ -2592,6 +2598,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     const mine = v.phase === 'play' && v.turn === ME && myOptions(v).ids.length > 0;
     if (!mine) { clearTimeout(turnNudgeT); turnNudgeOn = false; $('table').classList.remove('turnWait'); return; }
     if (turnNudgeOn && !fresh.some((e) => e.p === ME || e.t === 'turn')) return; // still waiting on the same move
+    if (net && (!turnNudgeOn || fresh.some((e) => e.t === 'turn'))) ping('Your turn!'); // only while the page is hidden
     turnNudgeOn = true;
     clearTimeout(turnNudgeT);
     $('table').classList.remove('turnWait');
@@ -4766,6 +4773,7 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     $('joinNo').textContent = full ? 'OK' : 'Not now';
     $('joinAsk').dataset.id = id;
     $('joinAsk').hidden = false;
+    ping(name + ' would like to join');
   }
   $('joinYes').onclick = () => { if (!net) { $('joinAsk').hidden = true; return; } (net.allowed = net.allowed || new Set()).add($('joinAsk').dataset.id); $('joinAsk').hidden = true; showLobby(); askCheck(); };
   $('joinNo').onclick = () => { if (!net) { $('joinAsk').hidden = true; return; } (net.denied = net.denied || new Set()).add($('joinAsk').dataset.id); $('joinAsk').hidden = true; askCheck(); };
@@ -5010,6 +5018,11 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
       net.joins = all.filter((j) => (j.at || 0) >= newest - JOIN_FRESH) // only phones still here (see JOIN_BEAT)
         .sort((a, b) => (a.at || 0) - (b.at || 0)) // (no seat limit here: the host's deal takes the first 4 let in)
         .map((j) => ({ id: String(j.id), name: String(j.name || 'Player').slice(0, 12) }));
+      if (net.mode === 'host') { // ping (page hidden only) when someone new joins my table; the first list is just remembered
+        const fresh = net.pingSeen ? net.joins.filter((j) => j.id !== Net.myId && !net.pingSeen.has(j.id)) : [];
+        net.pingSeen = new Set(net.joins.map((j) => j.id));
+        if (fresh.length) ping(fresh.map((j) => j.name).join(', ') + ' joined your table');
+      }
       net.votes = net.lobby.vote || {};
       drawVotes();
       if (net.mode === 'host') { // guests asking for a rematch (the round they just finished)
@@ -5562,17 +5575,44 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   //   in a game = show the Leave box (back again while it shows = Stay); solo room page / switch room = ‹ Back;
   //   host or join lobby = nothing (‹ Back there closes the lobby, too much for a stray swipe);
   //   the title page = nothing (a second back really leaves). Browsers only keep the step after a real tap.
-  const BACK_STEP = { champaign: 1 };
-  function backArm() { try { if (!(history.state && history.state.champaign)) history.pushState(BACK_STEP, ''); } catch (e) { /* ignore */ } }
-  window.addEventListener('popstate', () => {
+  // 2026-12-10 fix: a back swipe showed the phone's saved picture of the screen from when the spare step was made
+  // (usually the title page) for a few seconds, and ate taps. Now:
+  //   Android/Chrome: a CloseWatcher catches the back swipe instead (no history step, so no saved picture).
+  //   iPhone/others: the history step, but re-made whenever the screen changes, so its saved picture is the screen you're on.
+  function backAction() { // false = do nothing (the next back really leaves)
     const mode = $('home').dataset.mode;
-    if (homeOpen && (mode === 'main' || mode === 'start')) return; // title page: let the next back leave
+    if (homeOpen && (mode === 'main' || mode === 'start')) return false; // title page: let the next back leave
     if (homeOpen) { if (mode === 'solo' || switching) $('homeBack').click(); }
     else if (!$('joinAsk').hidden) { /* host deciding on a join request: leave it to the buttons */ }
     else if (!$('fbBox').hidden) $('fbBox').hidden = true; // back while writing feedback = Cancel (text kept)
     else if (!$('leaveAsk').hidden) $('leaveAsk').hidden = true; // back while asking = Stay
     else $('menuBtn').onclick();
-    backArm();
+    return true;
+  }
+  const BACK_STEP = { champaign: 1 };
+  const HAS_CW = typeof window.CloseWatcher === 'function';
+  let backWatch = null, armedFor = '', rearming = false;
+  const screenKey = () => (homeOpen ? 'home:' + $('home').dataset.mode + (switching ? ':sw' : '') : 'game');
+  function backArm() {
+    if (HAS_CW) {
+      if (backWatch) return;
+      try {
+        backWatch = new CloseWatcher();
+        backWatch.onclose = () => { backWatch = null; if (backAction()) backArm(); };
+      } catch (e) { backWatch = null; }
+      return;
+    }
+    try {
+      if (!(history.state && history.state.champaign)) { history.pushState(BACK_STEP, ''); armedFor = screenKey(); }
+      else if (!rearming && armedFor !== screenKey()) { rearming = true; history.back(); } // popstate makes it again
+    } catch (e) { /* ignore */ }
+  }
+  // (history way) the screen can change without a tap (a guest's game starts, a slide finishes): re-make the step then too
+  if (!HAS_CW) setInterval(() => { if (!document.hidden && history.state && history.state.champaign) backArm(); }, 1500);
+  window.addEventListener('popstate', () => {
+    if (HAS_CW) return;
+    if (rearming) { rearming = false; backArm(); return; } // our own step back: just make a fresh step
+    if (backAction()) backArm();
   });
   // Full screen (2026-12-08): Android/desktop browsers can hide their bars, but only right after a tap, so we
   // ask on taps until it's on (a back swipe on Android drops out of full screen; the next tap puts it back).
@@ -5603,6 +5643,60 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
     if (e.target.closest && e.target.closest('input, textarea')) return; // typing a name/code: leave the keyboard alone
     el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* not allowed here (e.g. inside a frame) */ });
   }, true);
+
+  // iPhone (2026-12-10): the Casino felt's grain is mixed in with an "overlay" blend; iPhones draw that layer in
+  // 512px tiles and the tile edges showed as thin lines across the table. style.css swaps in a plain grain on html.ios.
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  document.documentElement.classList.toggle('ios', IS_IOS);
+
+  // Keep the screen awake (2026-12-10, Wake Lock API): in any game (solo too), and all the time on the host's phone
+  // while it hosts (the host's phone runs the game: if it locks, everyone freezes). Phones drop the lock when the page
+  // hides, so we take it again when it shows. Not supported = nothing happens.
+  const wake = { lock: null, asking: false, failAt: 0 };
+  function wakeSync() {
+    if (!('wakeLock' in navigator)) return;
+    const want = !document.hidden && ((!homeOpen && !!S) || (!!net && net.mode === 'host'));
+    if (want && !wake.lock && !wake.asking && Date.now() - wake.failAt > 10000) {
+      wake.asking = true;
+      navigator.wakeLock.request('screen').then((l) => {
+        wake.lock = l;
+        l.addEventListener('release', () => { if (wake.lock === l) wake.lock = null; });
+      }).catch(() => { wake.failAt = Date.now(); }).finally(() => { wake.asking = false; });
+    } else if (!want && wake.lock) { const l = wake.lock; wake.lock = null; l.release().catch(() => {}); }
+  }
+  setInterval(wakeSync, 2000);
+  document.addEventListener('visibilitychange', wakeSync);
+  window.addEventListener('pointerup', wakeSync);
+
+  // Pings (2026-12-10, light version, no server): while this page is hidden (you switched apps) and it's your turn or
+  // someone joins your table, the tab title flashes and, where the phone allows it, a notification shows.
+  // A locked/closed phone hears nothing (that needs a push server). sw.js is an empty service worker: Android
+  // only shows notifications through one. It caches nothing.
+  const PAGE_TITLE = document.title;
+  let swReg = null, pingT = 0;
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').then((r) => { swReg = r; }).catch(() => {});
+  function ping(text) {
+    if (!document.hidden) return;
+    clearInterval(pingT);
+    let on = true;
+    document.title = '● ' + text;
+    pingT = setInterval(() => { on = !on; document.title = on ? '● ' + text : PAGE_TITLE; }, 1000);
+    if (swReg && window.Notification && Notification.permission === 'granted') {
+      swReg.showNotification('Champagne', { body: text, tag: 'champaign', renotify: true, icon: 'sprites/icon_192.png' }).catch(() => {});
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    clearInterval(pingT); document.title = PAGE_TITLE;
+    if (swReg && swReg.getNotifications) swReg.getNotifications({ tag: 'champaign' }).then((ns) => ns.forEach((n) => n.close())).catch(() => {});
+  });
+  // ask once, on a tap while playing online (phones only ask after a tap)
+  const PING_ASKED = 'champaign.pingAsked';
+  window.addEventListener('pointerup', () => {
+    if (!net || !window.Notification || Notification.permission !== 'default') return;
+    try { if (localStorage.getItem(PING_ASKED)) return; localStorage.setItem(PING_ASKED, '1'); } catch (e) { return; }
+    Notification.requestPermission().catch(() => {});
+  });
 
   // ---------------------------------------------------------------- Start
   function newGame(defs, rng) {
