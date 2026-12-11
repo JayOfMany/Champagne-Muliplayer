@@ -33,6 +33,9 @@ html.iosApp body { padding-top: env(safe-area-inset-top, 0px); }
 /* ...and the same at the bottom (2026-12-10): a solid strip over the home-bar area, so the screen's rounded
    corners only cut plain colour, not the table's rail and gold lines */
 html.iosApp body { padding-bottom: env(safe-area-inset-bottom, 0px); }
+/* iOS 26 tells the Home Screen app its page is one clock-bar shorter than the screen (the bottom strip came out ~80px
+   instead of 34). ui.js fitApp sets --appH = the real screen height. */
+html.iosApp, html.iosApp body { height: var(--appH, 100%); }
 :root {
   --table: #314747;   /* same green as the Godot ColorRect */
   --gold: #ffd54a;
@@ -5662,6 +5665,16 @@ html.slideMenus #home #homeTitle { opacity: 1 !important; transform: none !impor
   document.documentElement.classList.toggle('ios', IS_IOS);
   // opened from the iPhone Home Screen icon: start the page below the clock bar (style.css html.iosApp)
   document.documentElement.classList.toggle('iosApp', IS_IOS && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches));
+  // ...and size the page to the whole screen (style.css --appH): upright only, and only if iOS says the page is shorter
+  function fitApp() {
+    const html = document.documentElement;
+    if (!html.classList.contains('iosApp')) return;
+    const upright = innerWidth < innerHeight, sh = Math.max(screen.height, screen.width);
+    if (upright && innerHeight < sh) html.style.setProperty('--appH', sh + 'px');
+    else html.style.removeProperty('--appH');
+  }
+  fitApp();
+  window.addEventListener('resize', fitApp);
 
   // Keep the screen awake (2026-12-10, Wake Lock API): in any game (solo too), and all the time on the host's phone
   // while it hosts (the host's phone runs the game: if it locks, everyone freezes). Phones drop the lock when the page
